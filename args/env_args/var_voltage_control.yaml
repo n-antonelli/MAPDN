@@ -16,6 +16,7 @@ env_args:
     "episode_limit": 240 # in time intervals
     "action_scale": null
     "action_bias": null
-    "mode": decentralised # distributed / decentralised
+#    "mode": decentralised # distributed / decentralised
     "reset_action": True
     "seed": 0
+    "type_rew": "modificado" # original/modificado

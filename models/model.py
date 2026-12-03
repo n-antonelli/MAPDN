@@ -230,9 +230,20 @@ class Model(nn.Module):
             value = self.value(state_, action_pol)
             _, actual = translate_action(self.args, action, trainer.env)
             # reward
+            ######################
+            # reward, done, info = trainer.env.step(actual)
+            # if trainer.env.args.type_rew == "original":
+            #     reward_repeat = [reward]*trainer.env.get_num_of_agents()
+            # elif trainer.env.args.type_rew == "modificado":
+            #     reward_repeat = sum(reward.values())
             reward, done, info = trainer.env.step(actual)
-            # reward_repeat = [reward]*trainer.env.get_num_of_agents()
-            reward_repeat = sum(reward.values())
+            n_agents = trainer.env.get_num_of_agents()
+            if trainer.env.args.type_rew == "original":
+                reward_vec = np.array([reward] * n_agents, dtype=np.float32)
+            elif trainer.env.args.type_rew == "modificado":
+                # Ordenado estrictamente de ag1 a agN
+                reward_vec = np.array([reward[f'ag{i}'] for i in range(1, n_agents + 1)], dtype=np.float32)
+            ######################
             # next state, action, value
             next_state = trainer.env.get_obs()
             next_state_ = prep_obs(next_state).to(self.device).contiguous().view(1, self.n_, self.obs_dim)
@@ -246,7 +257,7 @@ class Model(nn.Module):
                                     log_prob_a.detach().cpu().numpy(),
                                     value.detach().cpu().numpy(),
                                     next_value.detach().cpu().numpy(),
-                                    np.array(reward_repeat), #self.sum_rewards),
+                                    np.array(reward_vec), #self.sum_rewards),
                                     next_state,
                                     done,
                                     done_,
@@ -263,7 +274,10 @@ class Model(nn.Module):
                     stat_train['mean_train_' + k] = v
                 else:
                     stat_train['mean_train_' + k] += v
-            stat_train['mean_train_reward'] += sum(reward.values())  # reward
+            if trainer.env.args.type_rew == "original":
+                stat_train['mean_train_reward'] += reward
+            elif trainer.env.args.type_rew == "modificado":
+                stat_train['mean_train_reward'] += sum(reward.values())
             trainer.steps += 1
             if done_:
                 break
@@ -307,16 +321,22 @@ class Model(nn.Module):
                 action, _, _, _, hid = self.get_actions(state_, status='test', exploration=False, actions_avail=th.tensor(trainer.env.get_avail_actions()), target=False, last_hid=last_hid)
                 _, actual = translate_action(self.args, action, trainer.env)
                 reward, done, info = trainer.env.step(actual)
-                done_ = done or t==self.args.max_steps-1
-                next_state = trainer.env.get_obs()
                 if isinstance(done, list): done = np.sum(done)
+                done_ = done or t == self.args.max_steps - 1
+                next_state = trainer.env.get_obs()
+                # if isinstance(done, list): done = np.sum(done)
                 for k, v in info.items():
                     if 'mean_test_' + k not in stat_test_epi.keys():
                         stat_test_epi['mean_test_' + k] = v
                     else:
                         stat_test_epi['mean_test_' + k] += v
-                stat_test_epi['mean_test_reward'] += sum(reward.values())  # reward
-                # stat_test_epi['mean_test_reward'] += sum(reward.values())
+                if trainer.env.args.type_rew == "original":
+                    stat_test_epi['mean_test_reward'] += reward
+                elif trainer.env.args.type_rew == "modificado":
+                    stat_test_epi['mean_test_reward'] += np.mean(list(reward.values()))
+                    for ag_k, ag_r in reward.items():
+                        key = f'mean_test_reward_{ag_k}'
+                        stat_test_epi[key] = stat_test_epi.get(key, 0.0) + ag_r
                 if done_:
                     break
                 # set the next state

@@ -18,3 +18,4 @@ alg_args:
     "target_update_freq": 4 # transition update: steps / episodic update: episodes
     "grad_clip": True
     "replay": True  # rollout buffer
+    "replay_buffer_size": 480

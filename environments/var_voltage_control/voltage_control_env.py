@@ -202,7 +202,10 @@ class VoltageControl(MultiAgentEnv):
 
         # terminate if episode_limit is reached
         self.steps += 1
-        self.sum_rewards += sum(reward.values()) # reward #
+        if self.args.type_rew == "original":
+            self.sum_rewards += reward #
+        elif self.args.type_rew == "modificado":
+            self.sum_rewards += sum(reward.values())
         time_limit = self.steps >= self.episode_limit
         truncated = not solvable
         done = time_limit or truncated
@@ -606,76 +609,92 @@ class VoltageControl(MultiAgentEnv):
         info["average_voltage"] = np.mean(v)
         info["max_voltage_drop_deviation"] = np.max( (v < self.v_lower) * (self.v_lower - v) )
         info["max_voltage_rise_deviation"] = np.max( (v > self.v_upper) * (v - self.v_upper) )
-        #############
-        ###### Original #######
-        # # line loss
-        # line_loss = np.sum(self.powergrid.res_line["pl_mw"])
-        # avg_line_loss = np.mean(self.powergrid.res_line["pl_mw"])
-        #
-        # # reactive power (q) loss
-        # q = self.powergrid.res_sgen["q_mvar"].sort_index().to_numpy(copy=True)
-        # q_loss = np.mean(np.abs(q))
-        #
-        # # # reward function
-        # ## voltage barrier function
-        # v_loss = np.mean(self.voltage_barrier.step(v)) * self.voltage_weight
-        # info["v_loss"] = v_loss
-        # ## add soft constraint for line or q
-        # if self.line_weight != None:
-        #     loss = avg_line_loss * self.line_weight + v_loss
-        #     info["avg_line_loss"] = avg_line_loss * self.line_weight
-        #     info["q_loss"] = 0
-        # elif self.q_weight != None:
-        #     loss = q_loss * self.q_weight + v_loss
-        #     info["q_loss"] = q_loss * self.q_weight
-        #     info["avg_line_loss"] = 0
-        # else:
-        #     raise NotImplementedError("Please at least give one weight, either q_weight or line_weight.")
-        # reward = -loss
-        # print("v_loss: ", v_loss, "line_loss: ", avg_line_loss * self.line_weight)
+        # #############
+        total_line_loss = np.sum(self.powergrid.res_line["pl_mw"])
+        total_q_loss = np.sum(self.powergrid.res_sgen["q_mvar"])
+        total_v_loss = np.sum(self.voltage_barrier.step(v))
+        if self.args.type_rew == "original":
+            # ##### Original #######
+            # line loss
+            avg_line_loss = np.mean(self.powergrid.res_line["pl_mw"])
 
-        ###### Modificación #######
-        reward = dict()
-        v_losses = {}
-        line_losses = {}
-        q_losses = {}
-        line_loss = 0
+            # reactive power (q) loss
+            q = self.powergrid.res_sgen["q_mvar"].sort_index().to_numpy(copy=True)
+            q_loss = np.mean(np.abs(q))
 
-        zones = [f"zone{i}" for i in range(1, self.n_agents + 1)] + ["main"]
-
-        for zone in zones:
-            # --- Cálculo de V-Loss ---
-            v_zone = self.powergrid.res_bus["vm_pu"].loc[self.powergrid.bus["zone"] == zone]
-            v_losses[zone] = np.mean(self.voltage_barrier.step(v_zone))
-            # --- Cálculo de Line-Loss (con mapeo to_bus para evitar el error 33 vs 32) ---
-            buses_in_zone = self.powergrid.bus.index[self.powergrid.bus["zone"] == zone]
-            p_zone_lines = self.powergrid.res_line["pl_mw"].loc[self.powergrid.line["to_bus"].isin(buses_in_zone)]
-            line_losses[zone] = np.mean(np.abs(p_zone_lines)) if not p_zone_lines.empty else 0.0
-            # --- Cálculo de Q-Loss (Sgen) ---
-            q_vals = self.powergrid.res_sgen["q_mvar"].loc[self.powergrid.sgen["name"] == zone]
-            # Manejo de NaNs: si no hay sgen o es NaN, ponemos 0.0
-            q_losses[zone] = np.nan_to_num(np.mean(np.abs(q_vals))) if not q_vals.empty else 0.0
-        if np.isnan(q_losses["main"]):
-            q_losses["main"] = 0.0
-        # 2. Asignamos los rewards a los agentes usando el mapeo de nombres
-        for i in range(len(line_losses) - 1):
-            zones_id = ['zone1', 'zone2', 'zone3', 'zone4']  # agent_name.replace("agent_", "").replace("_", "")
-            zone_id = zones_id[i]
-        # for agent_name in action_dict.keys():
-        #     # Si el agente se llama 'agent_zone_1', la zona es 'zone_1'
-        #     zone_id = agent_name.replace("agent_", "").replace("_", "")
-            # Mezclamos pérdida local + pérdida de la cabecera (main)
-            v_total = v_losses[zone_id] + v_losses["main"] * self.main_weight/len(action_dict) # se divide por cantidad de agentes para que el peso del main_loss no dependa de la cantidad de agentes
-            if self.line_weight is not None:
-                ll_total = line_losses[zone_id] + line_losses["main"] * self.main_weight/len(action_dict)
-                loss = ll_total * self.line_weight + v_total * self.voltage_weight
+            # # reward function
+            ## voltage barrier function
+            v_loss = np.mean(self.voltage_barrier.step(v)) * self.voltage_weight
+            info["v_loss"] = v_loss
+            ## add soft constraint for line or q
+            if self.line_weight != None:
+                loss = avg_line_loss * self.line_weight + v_loss
+                info["avg_line_loss"] = avg_line_loss * self.line_weight
                 info["q_loss"] = 0
-                line_loss += ll_total * self.line_weight
+            elif self.q_weight != None:
+                loss = q_loss * self.q_weight + v_loss
+                info["q_loss"] = q_loss * self.q_weight
+                info["avg_line_loss"] = 0
             else:
-                q_total = q_losses[zone_id] + q_losses["main"] * self.main_weight/len(action_dict)
-                loss = q_total * self.q_weight + v_total * self.voltage_weight
-            reward[f'agent_{zone_id}'] = -float(loss)
-        info["avg_line_loss"] = line_loss
+                raise NotImplementedError("Please at least give one weight, either q_weight or line_weight.")
+            reward = -loss
+            # print("v_loss: ", v_loss, "line_loss: ", avg_line_loss * self.line_weight)
+        elif self.args.type_rew == "modificado":
+            ###### Modificación #######
+            reward = dict()
+            v_losses = {}
+            line_losses = {}
+            q_losses = {}
+            line_loss = 0
+            v_loss = 0
+
+            unique_zones = ["zone1", "zone2", "zone3", "zone4", "main"]
+
+            for zone in unique_zones:
+                # --- Cálculo de V-Loss ---
+                v_zone = self.powergrid.res_bus["vm_pu"].loc[self.powergrid.bus["zone"] == zone]
+                v_losses[zone] = np.mean(self.voltage_barrier.step(v_zone)) if not v_zone.empty else 0.0
+                # --- Cálculo de Line-Loss (con mapeo to_bus para evitar el error 33 vs 32) ---
+                buses_in_zone = self.powergrid.bus.index[self.powergrid.bus["zone"] == zone]
+                p_zone_lines = self.powergrid.res_line["pl_mw"].loc[self.powergrid.line["to_bus"].isin(buses_in_zone)]
+                line_losses[zone] = np.mean(np.abs(p_zone_lines)) if not p_zone_lines.empty else 0.0
+                # --- Cálculo de Q-Loss (Sgen) ---
+                q_vals = self.powergrid.res_sgen["q_mvar"].loc[self.powergrid.sgen["name"] == zone]
+                q_losses[zone] = np.nan_to_num(np.mean(np.abs(q_vals))) if not q_vals.empty else 0.0
+
+            # if np.isnan(q_losses["main"]):
+            #     q_losses["main"] = 0.0
+            # 2. Asignamos los rewards a los agentes usando el mapeo de nombres
+            # Asignación agente/zona
+            if self.args.mode == "distributed":
+                zones_id = {'ag1': 'zone4', 'ag2': 'zone4', 'ag3': 'zone3', 'ag4': 'zone2', 'ag5': 'zone1', 'ag6': 'zone1'}
+            elif self.args.mode == "decentralised":
+                zones_id = {'ag1': 'zone1', 'ag2': 'zone2', 'ag3': 'zone3', 'ag4': 'zone4'}
+            n_ag = len(zones_id)
+            for i in range(1, n_ag + 1):
+                ag_key = f'ag{i}'
+                zone_id = zones_id[ag_key]
+                # for agent_name in action_dict.keys():
+                #     # Si el agente se llama 'agent_zone_1', la zona es 'zone_1'
+                #     zone_id = agent_name.replace("agent_", "").replace("_", "")
+                # Mezclamos pérdida local + pérdida de la cabecera (main)
+                v_total = v_losses[zone_id] + v_losses["main"] * (self.main_weight / n_ag)
+                v_loss += v_total * self.voltage_weight
+                if self.line_weight is not None:
+                    ll_total = line_losses[zone_id] + line_losses["main"] * (self.main_weight / n_ag)
+                    loss = ll_total * self.line_weight + v_total * self.voltage_weight
+                    info["q_loss"] = 0
+                    line_loss += ll_total * self.line_weight
+                else:
+                    q_total = q_losses[zone_id] + q_losses["main"] * (self.main_weight / n_ag)
+                    loss = q_total * self.q_weight + v_total * self.voltage_weight
+                # Guardamos por agente ('ag1', 'ag2'...) para evitar colisiones si comparten zona
+                reward[ag_key] = -float(loss)
+            info["v_loss"] = v_loss
+            info["avg_line_loss"] = line_loss
+        info["total_line_loss"] = total_line_loss
+        info["total_q_loss"] = total_q_loss
+        info["total_v_loss"] = total_v_loss
         #############
 
         # record destroy

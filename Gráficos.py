@@ -16,10 +16,10 @@ import re
 
 mode = 'train'  # train/test
 topology = 'case33_3min_final'
-clase = 'decentralised'  # distributed/decentralised
+clase = 'distributed'  # distributed/decentralised
 algoritmo = "mappo" # maddpg/mappo
 loss_type = 'bowl'
-alias = 'get_actions-batch-episodic-returns-shared-lrate-sin_norm-480'
+alias = 'Rew_sep-240' # get_actions-batch-episodic-returns-shared-lrate-sin_norm-480
 nombre_modelo = f'var_voltage_control-{topology}-{clase}-{algoritmo}-{loss_type}-{alias}'
 
 if mode == 'train':
@@ -148,9 +148,9 @@ if mode == 'train':
     ###### train #######
     df["mean_train_value_loss"] = calcular_promedio_movil(df["mean_train_value_loss"], 20, mode)
     mean_train_value_loss = df["mean_train_value_loss"].dropna()
-    test_clean = df['mean_train_destroy']*3
+    #test_clean = df['mean_train_destroy']*3
     plt.plot(mean_train_value_loss, label='mean_train_value_loss')
-    plt.plot(test_clean.index, test_clean, linestyle='-', color='orange', label='destroy')
+    #plt.plot(test_clean.index, test_clean, linestyle='-', color='orange', label='destroy')
     plt.title(f"{algoritmo}-{clase} - mean train value loss")
     plt.xlabel("episode")
     plt.ylabel("mean_train_value_loss")
@@ -167,14 +167,14 @@ if mode == 'train':
     plt.ylabel("mean_train_policy_loss")
     plt.show()
 
-    df["mean_train_entropy"] = calcular_promedio_movil(df["mean_train_entropy"], 20, mode)
-    mean_train_entropy = df["mean_train_entropy"].dropna()
-    mean_train_entropy.plot()
-    plt.title(f"{algoritmo}-{clase} - mean train entropy")
-    plt.grid(True, alpha=0.3)
-    plt.xlabel("episode")
-    plt.ylabel("mean_train_entropy")
-    plt.show()
+    # df["mean_train_entropy"] = calcular_promedio_movil(df["mean_train_entropy"], 20, mode)
+    # mean_train_entropy = df["mean_train_entropy"].dropna()
+    # mean_train_entropy.plot()
+    # plt.title(f"{algoritmo}-{clase} - mean train entropy")
+    # plt.grid(True, alpha=0.3)
+    # plt.xlabel("episode")
+    # plt.ylabel("mean_train_entropy")
+    # plt.show()
 
     df["mean_train_ev"] = calcular_promedio_movil(df["mean_train_ev"], 20, mode)
     mean_train_ev = df["mean_train_ev"].dropna()
@@ -203,7 +203,7 @@ elif mode == 'test':
         with open(ruta, "rb") as f:
             test_archive = pickle.load(f)
         ## sacar pimeros 3 steps
-        # test_archive = {clave: valor[3:] for clave, valor in test_archive.items()}
+        test_archive = {clave: (valor[3:] if clave != 'n_agent' else valor) for clave, valor in test_archive.items()}
         # cantidad_agentes = len(test_archive['pv_active'])
         # agents = [f'agent_{i + 1}' for i in range(cantidad_agentes)]
         # print(test_archive)
@@ -250,29 +250,29 @@ elif mode == 'test':
             Q = np.asarray(archive["pv_reactive"][1:])  # (T, 6)
             A = np.asarray(archive["actions"])  # (T, 6)  crudas
             Aa = np.asarray(archive["actual_actions"])  # (T, 6)  aplicadas
-            T, n = P.shape
+            T, n_ag = P.shape
             h = np.arange(T) * step_min / 60  # horas del día
             q_lim = np.abs(Q).max() * 1.1
-            n = test_archive["n_agent"]
-            fig, axs = plt.subplots(n, 2, figsize=(13, 2.0 * n), sharex=True)
+            # n_ac = test_archive["n_agent"]
+            fig, axs = plt.subplots(n_ag, 2, figsize=(13, 2.0 * n_ag), sharex=True)
             fig.suptitle(f'{algoritmo}-{clase}')
 
             if clase=='distributed':
                 pv_p_agente = ['zona1-n13', 'zona1-n18', 'zona2-n22', 'zona3-n25', 'zona4-n29', 'zona4-n33']
             else:
-                pv_p_agente = ['zona1-n13/n18', 'zona2-n22', 'zona3-n25', 'zona4-n29/n33']
+                pv_p_agente = ['zona1-n13', 'zona1-n18', 'zona2-n22', 'zona3-n25', 'zona4-n29', 'zona4-n33'] #['zona1-n13/n18', 'zona2-n22', 'zona3-n25', 'zona4-n29/n33']
 
-            for i in range(n):
+            for i in range(n_ag):
                 # Izquierda: P (área, eje izq.) y Q (línea, eje der.)
                 ax = axs[i, 0]
                 ax.fill_between(h, P[:, i], color="tab:blue", alpha=0.35, lw=0)
-                ax.set_ylabel(f"Agente {i}\nP [MW] \n {pv_p_agente[i]}", color="tab:blue")
+                ax.set_ylabel(f"PV {i}\nP [MW] \n {pv_p_agente[i]}", color="tab:blue")
                 axq = ax.twinx()
                 axq.plot(h, Q[:, i], color="tab:orange", lw=1.3)
                 axq.axhline(0, color="k", lw=0.4)
                 axq.set_ylim(-q_lim, q_lim)
                 axq.set_ylabel("Q [MVAR]", color="tab:orange")
-
+            # for i in range(n_ac):
                 # Derecha: acciones
                 ax = axs[i, 1]
                 ax.plot(h, A[:, i], color="gray", ls="--", lw=1, label="cruda")
