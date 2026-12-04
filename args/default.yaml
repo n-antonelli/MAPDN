@@ -38,7 +38,7 @@
 "double_q": True
 "clip_c": 1.0
 "gamma": 0.99
-"hid_size": 64
+"hid_size": 128 # 64 # neuronas del crítico
 "continuous": True # if the control variable is continuous
 #"normalize_advantages": False  #EN MAPPO
 "train_episodes_num": 10000 # total de episodios

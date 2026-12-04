@@ -278,6 +278,9 @@ class Model(nn.Module):
                 stat_train['mean_train_reward'] += reward
             elif trainer.env.args.type_rew == "modificado":
                 stat_train['mean_train_reward'] += sum(reward.values())
+                for ag_k, ag_r in reward.items():
+                    key = f'mean_train_reward_{ag_k}'
+                    stat_train[key] = stat_train.get(key, 0.0) + ag_r
             trainer.steps += 1
             if done_:
                 break

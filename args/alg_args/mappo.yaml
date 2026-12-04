@@ -3,14 +3,14 @@ alg: "mappo"
 alg_args:
     "policy_lrate": 1.0e-4
     "value_lrate": 3.0e-4
-    "value_update_epochs": 10
-    "policy_update_epochs": 10
+    "value_update_epochs": 5 # 10
+    "policy_update_epochs": 4 # 10
     "lambda_": 0.95
     "eps_clip": 0.2 # 0.6
-    "value_loss_coef": 2.
+    "value_loss_coef": 0.5 # 2.
     "reward_normalisation": False
     "fixed_reward_normalisation": False
-    "normalize_advantages": False
+    "normalize_advantages": True
     "gaussian_policy": False
     "action_enforcebound": True
     "batch_size": 16 # igual que 'behaviour_update_freq'

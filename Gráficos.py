@@ -16,7 +16,7 @@ import re
 
 mode = 'train'  # train/test
 topology = 'case33_3min_final'
-clase = 'distributed'  # distributed/decentralised
+clase = 'decentralised'  # distributed/decentralised
 algoritmo = "mappo" # maddpg/mappo
 loss_type = 'bowl'
 alias = 'Rew_sep-240' # get_actions-batch-episodic-returns-shared-lrate-sin_norm-480
@@ -78,7 +78,7 @@ def calcular_promedio_movil(datos, ventana, mode):
     return datos_suavizados
 
 init = 0
-final = 6200
+final = 10000
 cantidad_valores_mostrados = 100
 
 if mode == 'train':
@@ -106,6 +106,23 @@ if mode == 'train':
     test_clean = df['mean_test_reward'].dropna()
     plt.plot(mean_train_reward, label='mean_train_reward', alpha=0.35, color='gray')
     plt.plot(test_clean.index, test_clean, marker='o', linestyle='-', color='tab:blue', label='mean_test_reward')
+    plt.title(f"{algoritmo}-{clase} - mean train test reward")
+    plt.grid(True, alpha=0.3)
+    plt.legend(loc='best')
+    plt.xlabel("episode")
+    plt.ylabel("reward")
+    plt.show()
+
+    # mean_test_reward_ag1 = calcular_promedio_movil(df["mean_test_reward_ag1"], 20, mode)  #
+    # plt.plot(mean_train_reward, label='mean_train_reward', alpha=0.35, color='gray')
+    test_clean1 = df['mean_test_reward_ag1'].dropna()
+    plt.plot(test_clean1.index, test_clean1, marker='o', linestyle='-', color='tab:blue', label='mean_test_reward1')
+    test_clean2 = df['mean_test_reward_ag2'].dropna()
+    plt.plot(test_clean2.index, test_clean2, marker='o', linestyle='-', color='tab:blue', label='mean_test_reward2')
+    test_clean3 = df['mean_test_reward_ag3'].dropna()
+    plt.plot(test_clean3.index, test_clean3, marker='o', linestyle='-', color='tab:blue', label='mean_test_reward3')
+    test_clean4 = df['mean_test_reward_ag4'].dropna()
+    plt.plot(test_clean4.index, test_clean4, marker='o', linestyle='-', color='tab:blue', label='mean_test_reward4')
     plt.title(f"{algoritmo}-{clase} - mean train test reward")
     plt.grid(True, alpha=0.3)
     plt.legend(loc='best')
@@ -167,14 +184,21 @@ if mode == 'train':
     plt.ylabel("mean_train_policy_loss")
     plt.show()
 
-    # df["mean_train_entropy"] = calcular_promedio_movil(df["mean_train_entropy"], 20, mode)
-    # mean_train_entropy = df["mean_train_entropy"].dropna()
-    # mean_train_entropy.plot()
-    # plt.title(f"{algoritmo}-{clase} - mean train entropy")
-    # plt.grid(True, alpha=0.3)
-    # plt.xlabel("episode")
-    # plt.ylabel("mean_train_entropy")
-    # plt.show()
+    df["mean_train_total_line_loss"] = calcular_promedio_movil(df["mean_train_total_line_loss"], 20, mode)
+    total_line_loss = df["mean_train_total_line_loss"]
+    total_line_loss.plot(label='mean_train_total_line_loss')
+    df["mean_train_total_q_loss"] = calcular_promedio_movil(df["mean_train_total_q_loss"], 20, mode)
+    total_q_loss = df["mean_train_total_q_loss"]
+    total_q_loss.plot(label='total_q_loss')
+    df["mean_train_total_v_loss"] = calcular_promedio_movil(df["mean_train_total_v_loss"], 20, mode)
+    total_v_loss = df["mean_train_total_v_loss"]
+    total_v_loss.plot(label='total_v_loss')
+    plt.title(f"{algoritmo}-{clase} - total line loss")
+    plt.grid(True, alpha=0.3)
+    plt.xlabel("episode")
+    plt.ylabel("total_losses")
+    plt.legend(loc='best')
+    plt.show()
 
     df["mean_train_ev"] = calcular_promedio_movil(df["mean_train_ev"], 20, mode)
     mean_train_ev = df["mean_train_ev"].dropna()
@@ -202,8 +226,12 @@ elif mode == 'test':
     for ruta in archivos:
         with open(ruta, "rb") as f:
             test_archive = pickle.load(f)
-        ## sacar pimeros 3 steps
+        ############ sacar pimeros 3 steps
         test_archive = {clave: (valor[3:] if clave != 'n_agent' else valor) for clave, valor in test_archive.items()}
+        ## cálculo de tensiones fuera de rango
+        v = np.array(test_archive["bus_voltage"])  # (481, 33)
+        fuera = ((v < 0.95) | (v > 1.05)).any(1)
+        print('primeros 10 steps con tensión fuera de rango: ', np.where(fuera)[0][:10])
         # cantidad_agentes = len(test_archive['pv_active'])
         # agents = [f'agent_{i + 1}' for i in range(cantidad_agentes)]
         # print(test_archive)

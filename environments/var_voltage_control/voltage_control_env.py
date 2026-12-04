@@ -293,8 +293,10 @@ class VoltageControl(MultiAgentEnv):
                 obs = list()
                 if "demand" in self.state_space:
                     copy_zone_buses = copy.deepcopy(zone_buses)
-                    copy_zone_buses.loc[sgen_buses]["p_mw"] += pv #para que agrega p_mw si después lo agrega a obs?
-                    copy_zone_buses.loc[sgen_buses]["q_mvar"] += q
+                    #########################
+                    copy_zone_buses.loc[sgen_buses, "p_mw"] += pv.to_numpy()
+                    copy_zone_buses.loc[sgen_buses, "q_mvar"] += q.to_numpy()
+                    #########################
                     obs += list(copy_zone_buses.loc[:, "p_mw"].to_numpy(copy=True))
                     obs += list(copy_zone_buses.loc[:, "q_mvar"].to_numpy(copy=True))
                 if "pv" in self.state_space:
@@ -611,7 +613,7 @@ class VoltageControl(MultiAgentEnv):
         info["max_voltage_rise_deviation"] = np.max( (v > self.v_upper) * (v - self.v_upper) )
         # #############
         total_line_loss = np.sum(self.powergrid.res_line["pl_mw"])
-        total_q_loss = np.sum(self.powergrid.res_sgen["q_mvar"])
+        total_q_loss = np.sum(np.abs(self.powergrid.res_sgen["q_mvar"]))
         total_v_loss = np.sum(self.voltage_barrier.step(v))
         if self.args.type_rew == "original":
             # ##### Original #######

@@ -1,0 +1,26 @@
+{
+  "pf": {
+    "converged_ratio": 1.0,
+    "totally_controllable_ratio": 0.6370833333333333,
+    "percentage_of_v_out_of_control": 0.0727651515151515,
+    "total_line_loss": 0.08896038741560647,
+    "total_q_loss": 0.0,
+    "total_v_loss": 0.11004211161715635
+  },
+  "droop": {
+    "converged_ratio": 1.0,
+    "totally_controllable_ratio": 1.0,
+    "percentage_of_v_out_of_control": 0.0,
+    "total_line_loss": 0.11775280962950144,
+    "total_q_loss": 1.5991201507752808,
+    "total_v_loss": 0.015369853711594246
+  },
+  "opf": {
+    "converged_ratio": 1.0,
+    "totally_controllable_ratio": 1.0,
+    "percentage_of_v_out_of_control": 0.0,
+    "total_line_loss": 0.07601121126057937,
+    "total_q_loss": 1.287116602894758,
+    "total_v_loss": 0.028319069784059306
+  }
+}

@@ -16,9 +16,8 @@ parser.add_argument("--save-path", type=str, nargs="?", default="C:/PDN_runs/MAP
 parser.add_argument("--alg", type=str, nargs="?", default="mappo", help="Please enter the alg name.")
 parser.add_argument("--env", type=str, nargs="?", default="var_voltage_control", help="Please enter the env name.")
 parser.add_argument("--alias", type=str, nargs="?", default="Rew_sep-240", help="Please enter the alias for exp control.")
-parser.add_argument("--mode", type=str, nargs="?", default="distributed", help="Please enter the mode: distributed or decentralised.")
+parser.add_argument("--mode", type=str, nargs="?", default="decentralised", help="Please enter the mode: distributed or decentralised.")
 parser.add_argument("--scenario", type=str, nargs="?", default="case33_3min_final", help="Please input the valid name of an environment scenario.")
-# parser.add_argument("--type_rew", type=str, nargs="?", default="original", help="original/modificado")
 parser.add_argument("--voltage-barrier-type", type=str, nargs="?", default="bowl", help="Please input the valid voltage barrier type: l1, courant_beltrami, l2, bowl or bump.")
 argv = parser.parse_args()
 
