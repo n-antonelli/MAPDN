@@ -34,6 +34,9 @@ class PGTester(object):
                   "v_loss": [],
                   "q_loss": [],
                   "avg_line_loss": [],
+                  "total_line_loss": [],
+                  "total_q_loss": [],
+                  "total_v_loss": [],
                   # "n_agent": 0,
             }
 
@@ -70,7 +73,9 @@ class PGTester(object):
             record["v_loss"].append(info["v_loss"])
             record["q_loss"].append(info["q_loss"])
             record["avg_line_loss"].append(info["avg_line_loss"])
-            # record["line_loss"].append(info["line_loss"])
+            record["total_line_loss"].append(info["total_line_loss"])
+            record["total_q_loss"].append(info["total_q_loss"])
+            record["total_v_loss"].append(info["total_v_loss"])
             next_state = self.env.get_obs()
             # set the next state
             state = next_state

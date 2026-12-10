@@ -23,25 +23,25 @@ class PPO(ReinforcementLearning):
             means, log_stds, _ = behaviour_net.policy(state, last_hid=last_hids)  # (b, n, a)
             stds = log_stds.exp()
             action_out = (means, log_stds)
-            if means.size(-1) > 1:
-                # means_ = means.sum(dim=1, keepdim=True)
-                # log_stds_ = log_stds.sum(dim=1, keepdim=True)
-
-                mask = (actions_avail != 0).float().to(self.device)  # (b, n, a)
-                means_ = (means * mask).sum(dim=1, keepdim=True)
-                log_stds_ = (log_stds * mask).sum(dim=1, keepdim=True)
-                # print(log_stds_.exp())
-            else:
-                means_ = means
-                log_stds_ = log_stds
-            action_out = (means, log_stds)
-            log_prob_a = normal_log_density(actions, means_, log_stds_)
-            # if self.args.action_enforcebound:
-            #     a = actions.clamp(-1 + 1e-6, 1 - 1e-6)  # ver nota sobre action_scale
-            #     x = th.atanh(a)
-            #     log_prob_a = Normal(means, stds).log_prob(x) - th.log(1 - a.pow(2) + 1e-6)
+            # if means.size(-1) > 1:
+            #     # means_ = means.sum(dim=1, keepdim=True)
+            #     # log_stds_ = log_stds.sum(dim=1, keepdim=True)
+            #
+            #     mask = (actions_avail != 0).float().to(self.device)  # (b, n, a)
+            #     means_ = (means * mask).sum(dim=1, keepdim=True)
+            #     log_stds_ = (log_stds * mask).sum(dim=1, keepdim=True)
+            #     # print(log_stds_.exp())
             # else:
-            #     log_prob_a = Normal(means, stds).log_prob(actions)
+            means_ = means
+            log_stds_ = log_stds
+            # action_out = (means, log_stds)
+            # log_prob_a = normal_log_density(actions, means_, log_stds_)
+            if self.args.action_enforcebound:
+                a = actions.clamp(-1 + 1e-6, 1 - 1e-6)  # ver nota sobre action_scale
+                x = th.atanh(a)
+                log_prob_a = Normal(means, stds).log_prob(x) - th.log(1 - a.pow(2) + 1e-6)
+            else:
+                log_prob_a = Normal(means, stds).log_prob(actions)
             ############
             restore_mask = 1. - (actions_avail == 0).to(self.device).float()
             log_prob_a = (restore_mask * log_prob_a).sum(dim=-1)            # (b, n)

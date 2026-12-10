@@ -122,14 +122,19 @@ def select_action(args, logits, status='train', exploration=True, info={}):
 
 def translate_action(args, action, env):
     if args.continuous:
-        actions = action.detach().squeeze()
-        # clip and scale action to correct range for safety
+        # actions = action.detach().squeeze()
+        actions = action.detach().squeeze(0) if action.dim() == 3 else action.detach()  # (4, 6)
+        avail = th.as_tensor(
+            env.get_avail_actions(), dtype=actions.dtype, device=actions.device
+        ).reshape_as(actions)  # fuerza (4, 6)
         cp_actions = th.clamp(actions, min=-1.0, max=1.0)
         low = args.action_bias - args.action_scale
         high = args.action_bias + args.action_scale
         cp_actions = 0.5 * (cp_actions + 1.0) * (high - low) + low
-        cp_actions = cp_actions.cpu().numpy()
+        actions = (actions * avail).sum(dim=0)  # (6,)
+        cp_actions = (cp_actions * avail).sum(dim=0).cpu().numpy()  # (6,)
         return actions, cp_actions
+        #cp_actions = cp_actions.cpu().numpy()
     else:
         actual = [act.detach().squeeze().cpu().numpy() for act in th.unbind(action, 1)]
         return action, actual

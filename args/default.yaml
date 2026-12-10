@@ -17,7 +17,7 @@
 "target": True
 "target_lr": 0.01  # 0.1 ---> actualización suave de Polyak
 "entr": 1.0e-3
-"max_steps": 240
+"max_steps": 480 # train modificado para que quede siempre igual que episode_limit
 "batch_size": 16 # Episodios por actualización - decentralised-episodic -> 1 / distributed -> 32 # transition update: steps / episodic update: episodes
 "replay": True
 "replay_buffer_size": 2.0e+4 #83 epi (240 steps) 5.0e+3

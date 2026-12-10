@@ -298,6 +298,7 @@ class Model(nn.Module):
         if self.args.episodic:
             self.episode_update(trainer, episode, stat)
             ############
+
             # relleno de variables que solo están dentro de trainer.py
             keys = ['mean_train_value_loss', 'mean_train_policy_loss',
                     'mean_train_value_grad_norm', 'mean_train_policy_grad_norm',
@@ -336,7 +337,7 @@ class Model(nn.Module):
                 if trainer.env.args.type_rew == "original":
                     stat_test_epi['mean_test_reward'] += reward
                 elif trainer.env.args.type_rew == "modificado":
-                    stat_test_epi['mean_test_reward'] += np.mean(list(reward.values()))
+                    stat_test_epi['mean_test_reward'] += sum(reward.values())
                     for ag_k, ag_r in reward.items():
                         key = f'mean_test_reward_{ag_k}'
                         stat_test_epi[key] = stat_test_epi.get(key, 0.0) + ag_r

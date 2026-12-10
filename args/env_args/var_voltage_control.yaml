@@ -3,8 +3,8 @@ env: "voltage_control"
 env_args:
     "voltage_barrier_type": "l1" # "l1", "l2", "bowl", "courant_beltrami", "bump"
     "voltage_weight": 1
-    "q_weight": null
-    "line_weight": 0.1
+    "q_weight": null  # 0.005 a 0.01
+    "line_weight": 0.2  # 0.1  # 2x o 3x
     "dq_dv_weight": null
     "history": 1
     "pv_scale": 1.0
@@ -13,7 +13,7 @@ env_args:
     "v_upper": 1.05
     "v_lower": 0.95
     "data_path": "./environments/var_voltage_control/data/case33_3min_final"
-    "episode_limit": 240 # in time intervals
+    "episode_limit": 480 # in time intervals
     "action_scale": null
     "action_bias": null
 #    "mode": decentralised # distributed / decentralised

@@ -191,7 +191,10 @@ class VoltageControl(MultiAgentEnv):
             q_loss = np.mean( np.abs(self.powergrid.sgen["q_mvar"]) )
             self.powergrid = last_powergrid
             reward, info = self._calc_reward(action_dict)
-            reward -= 5  # 200.
+            if self.args.type_rew == "original":
+                reward -= 5
+            elif self.args.type_rew == "modificado":
+                reward = {k: v - 5.0 for k, v in reward.items()}
             # keep q_loss
             info["destroy"] = 1.
             info["totally_controllable_ratio"] = 0.
@@ -679,6 +682,20 @@ class VoltageControl(MultiAgentEnv):
                 # for agent_name in action_dict.keys():
                 #     # Si el agente se llama 'agent_zone_1', la zona es 'zone_1'
                 #     zone_id = agent_name.replace("agent_", "").replace("_", "")
+
+                # vlosses con las tensiones más extremas de las demás zonas en lugar de las del main.
+                # other_v = [v for z, v in v_losses.items() if z not in (zone_id, "main")]
+                # worst_other_v = max(other_v) if other_v else 0.0
+                # v_total = v_losses[zone_id] + self.coop_v_weight * worst_other_v
+
+                # # Penalización en los nodos terminales de las otras zonas (barras piloto)
+                # other_leaves_v = sum(
+                #     bus_v_losses[leaf_bus]
+                #     for other_ag, leaf_bus in leaf_buses.items()
+                #     if other_ag != ag_key
+                # )
+                # v_total = v_losses[zone_id] + self.coop_v_weight * other_leaves_v
+
                 # Mezclamos pérdida local + pérdida de la cabecera (main)
                 v_total = v_losses[zone_id] + v_losses["main"] * (self.main_weight / n_ag)
                 v_loss += v_total * self.voltage_weight

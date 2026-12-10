@@ -19,7 +19,7 @@ topology = 'case33_3min_final'
 clase = 'decentralised'  # distributed/decentralised
 algoritmo = "mappo" # maddpg/mappo
 loss_type = 'bowl'
-alias = 'Rew_sep-240' # get_actions-batch-episodic-returns-shared-lrate-sin_norm-480
+alias = 'Rew_sep.1-line_lossx2-480' # get_actions-batch-episodic-returns-shared-lrate-sin_norm-480
 nombre_modelo = f'var_voltage_control-{topology}-{clase}-{algoritmo}-{loss_type}-{alias}'
 
 if mode == 'train':
@@ -104,13 +104,21 @@ if mode == 'train':
     ####### train/test #######
     mean_train_reward = calcular_promedio_movil(df["mean_train_reward"], 20, mode)#
     test_clean = df['mean_test_reward'].dropna()
-    plt.plot(mean_train_reward, label='mean_train_reward', alpha=0.35, color='gray')
-    plt.plot(test_clean.index, test_clean, marker='o', linestyle='-', color='tab:blue', label='mean_test_reward')
-    plt.title(f"{algoritmo}-{clase} - mean train test reward")
-    plt.grid(True, alpha=0.3)
-    plt.legend(loc='best')
-    plt.xlabel("episode")
-    plt.ylabel("reward")
+    fig, ax1 = plt.subplots()
+    ax2 = ax1.twinx()
+    l1, = ax1.plot(mean_train_reward, label='mean_train_reward', alpha=0.35, color='gray')
+    l2, = ax2.plot(test_clean.index, test_clean, marker='o', linestyle='-',
+                   color='tab:blue', label='mean_test_reward')
+    ax1.set_xlabel("episode")
+    ax1.set_ylabel("train reward", color='gray')
+    ax2.set_ylabel("test reward", color='tab:blue')
+    ax1.tick_params(axis='y', labelcolor='gray')
+    ax2.tick_params(axis='y', labelcolor='tab:blue')
+    ax1.set_title(f"{algoritmo}-{clase} - mean train test reward")
+    ax1.grid(True, alpha=0.3)
+    # leyenda unica: juntar las lineas de ambos ejes
+    ax1.legend(handles=[l1, l2], loc='best')
+    fig.tight_layout()
     plt.show()
 
     # mean_test_reward_ag1 = calcular_promedio_movil(df["mean_test_reward_ag1"], 20, mode)  #
@@ -118,11 +126,11 @@ if mode == 'train':
     test_clean1 = df['mean_test_reward_ag1'].dropna()
     plt.plot(test_clean1.index, test_clean1, marker='o', linestyle='-', color='tab:blue', label='mean_test_reward1')
     test_clean2 = df['mean_test_reward_ag2'].dropna()
-    plt.plot(test_clean2.index, test_clean2, marker='o', linestyle='-', color='tab:blue', label='mean_test_reward2')
+    plt.plot(test_clean2.index, test_clean2, marker='o', linestyle='-', color='green', label='mean_test_reward2')
     test_clean3 = df['mean_test_reward_ag3'].dropna()
-    plt.plot(test_clean3.index, test_clean3, marker='o', linestyle='-', color='tab:blue', label='mean_test_reward3')
+    plt.plot(test_clean3.index, test_clean3, marker='o', linestyle='-', color='red', label='mean_test_reward3')
     test_clean4 = df['mean_test_reward_ag4'].dropna()
-    plt.plot(test_clean4.index, test_clean4, marker='o', linestyle='-', color='tab:blue', label='mean_test_reward4')
+    plt.plot(test_clean4.index, test_clean4, marker='o', linestyle='-', color='grey', label='mean_test_reward4')
     plt.title(f"{algoritmo}-{clase} - mean train test reward")
     plt.grid(True, alpha=0.3)
     plt.legend(loc='best')
@@ -186,18 +194,27 @@ if mode == 'train':
 
     df["mean_train_total_line_loss"] = calcular_promedio_movil(df["mean_train_total_line_loss"], 20, mode)
     total_line_loss = df["mean_train_total_line_loss"]
-    total_line_loss.plot(label='mean_train_total_line_loss')
+
     df["mean_train_total_q_loss"] = calcular_promedio_movil(df["mean_train_total_q_loss"], 20, mode)
     total_q_loss = df["mean_train_total_q_loss"]
-    total_q_loss.plot(label='total_q_loss')
+
     df["mean_train_total_v_loss"] = calcular_promedio_movil(df["mean_train_total_v_loss"], 20, mode)
     total_v_loss = df["mean_train_total_v_loss"]
-    total_v_loss.plot(label='total_v_loss')
-    plt.title(f"{algoritmo}-{clase} - total line loss")
-    plt.grid(True, alpha=0.3)
-    plt.xlabel("episode")
-    plt.ylabel("total_losses")
-    plt.legend(loc='best')
+
+    figl, axl = plt.subplots()
+    axlq = axl.twinx()
+    l1, = axl.plot(total_line_loss, label='line_loss', color='gray')
+    l2, = axl.plot(total_v_loss, label='v_loss', color='orange')
+    l3, = axlq.plot(total_q_loss, label='q_loss', color='blue')
+    axl.set_xlabel("episode")
+    axl.set_ylabel("total losses", color='gray')
+    axlq.set_ylabel("Q loss", color='tab:blue')
+    axl.tick_params(axis='y', labelcolor='gray')
+    axlq.tick_params(axis='y', labelcolor='tab:blue')
+    axl.set_title(f"{algoritmo}-{clase} - total losses")
+    axl.grid(True, alpha=0.3)
+    axl.legend(handles=[l1, l2, l3], loc='best')
+    figl.tight_layout()
     plt.show()
 
     df["mean_train_ev"] = calcular_promedio_movil(df["mean_train_ev"], 20, mode)
@@ -258,10 +275,10 @@ elif mode == 'test':
         axlo.set_title(f'v_loss-día {dia}')
         # axlo[1].set_title('q_loss')
         # axlo0 = axlo[0].twinx()
-        axlo.plot(range(0, len(np.asarray(test_archive["v_loss"]))), np.asarray(test_archive["v_loss"]), label='v_loss', color='blue')
+        axlo.plot(range(0, len(np.asarray(test_archive["total_v_loss"]))), np.asarray(test_archive["total_v_loss"]), label='total_v_loss', color='blue')
         # axlo0.plot(range(0, len(np.asarray(test_archive["pv_reactive"]))), np.asarray(test_archive["pv_reactive"]), label='reactive', color='orange')
-        axlo.plot(range(0, len(np.asarray(test_archive["q_loss"]))), np.asarray(test_archive["q_loss"]), label='q_loss', color='orange')
-        axlo.plot(range(0, len(np.asarray(test_archive["avg_line_loss"]))), np.asarray(test_archive["avg_line_loss"]), label='avg_line_loss', color='red')
+        axlo.plot(range(0, len(np.asarray(test_archive["total_q_loss"]))), np.asarray(test_archive["total_q_loss"]), label='total_q_loss', color='orange')
+        axlo.plot(range(0, len(np.asarray(test_archive["total_line_loss"]))), np.asarray(test_archive["total_line_loss"]), label='total_line_loss', color='red')
         # axlo[1].plot(range(0, len(np.asarray(test_archive["actual_actions"]))), np.asarray(test_archive["actual_actions"]), label='actual_actions', color='orange')
         axlo.legend(loc='upper left')
         axlo.grid(True, alpha=0.3)
