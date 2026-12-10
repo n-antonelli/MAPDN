@@ -14,12 +14,12 @@ import os
 import re
 
 
-mode = 'train'  # train/test
+mode = 'test'  # train/test
 topology = 'case33_3min_final'
 clase = 'decentralised'  # distributed/decentralised
 algoritmo = "mappo" # maddpg/mappo
 loss_type = 'bowl'
-alias = 'Rew_sep.1-line_lossx2-480' # get_actions-batch-episodic-returns-shared-lrate-sin_norm-480
+alias = 'Rew_sep.1-480' # get_actions-batch-episodic-returns-shared-lrate-sin_norm-480
 nombre_modelo = f'var_voltage_control-{topology}-{clase}-{algoritmo}-{loss_type}-{alias}'
 
 if mode == 'train':
@@ -254,40 +254,40 @@ elif mode == 'test':
         # print(test_archive)
         match = re.search(r"day(\d+)", ruta)
         dia = match.group(1)
-        figli, axli = plt.subplots(2, 1, figsize=(12, 6))
-        figli.suptitle(f'{algoritmo}-{clase}')
-        axli[0].set_title(f"bus_voltage-día {dia}")
-        axli[1].set_title(f"line_loss-día {dia}")
-        axli[0].plot(range(0, len(np.asarray(test_archive["bus_voltage"]))), np.asarray(test_archive["bus_voltage"]), label='bus_voltage')
-        axli[0].axhline(y=0.95, color='red', linestyle='--', linewidth=1)
-        axli[0].axhline(y=1.05, color='red', linestyle='--', linewidth=1)
-        axli[1].plot(range(0, len(np.asarray(test_archive["line_loss"]))), np.asarray(test_archive["line_loss"]), label='line_loss')
-        axli[0].set_xticks([])
-        axli[1].set_xticks([])
-        axli[0].grid(True, alpha=0.3)
-        axli[1].grid(True, alpha=0.3)
-        # axli[0].legend(loc='best')
-        # axli[1].legend(loc='upper left')
-        figli.show()
+        # figli, axli = plt.subplots(2, 1, figsize=(12, 6))
+        # figli.suptitle(f'{algoritmo}-{clase}')
+        # axli[0].set_title(f"bus_voltage-día {dia}")
+        # axli[1].set_title(f"line_loss-día {dia}")
+        # axli[0].plot(range(0, len(np.asarray(test_archive["bus_voltage"]))), np.asarray(test_archive["bus_voltage"]), label='bus_voltage')
+        # axli[0].axhline(y=0.95, color='red', linestyle='--', linewidth=1)
+        # axli[0].axhline(y=1.05, color='red', linestyle='--', linewidth=1)
+        # axli[1].plot(range(0, len(np.asarray(test_archive["line_loss"]))), np.asarray(test_archive["line_loss"]), label='line_loss')
+        # axli[0].set_xticks([])
+        # axli[1].set_xticks([])
+        # axli[0].grid(True, alpha=0.3)
+        # axli[1].grid(True, alpha=0.3)
+        # # axli[0].legend(loc='best')
+        # # axli[1].legend(loc='upper left')
+        # figli.show()
 
-        figlo, axlo = plt.subplots(1, 1, figsize=(12, 6))
-        figlo.suptitle(f'{algoritmo}-{clase}')
-        axlo.set_title(f'v_loss-día {dia}')
-        # axlo[1].set_title('q_loss')
-        # axlo0 = axlo[0].twinx()
-        axlo.plot(range(0, len(np.asarray(test_archive["total_v_loss"]))), np.asarray(test_archive["total_v_loss"]), label='total_v_loss', color='blue')
-        # axlo0.plot(range(0, len(np.asarray(test_archive["pv_reactive"]))), np.asarray(test_archive["pv_reactive"]), label='reactive', color='orange')
-        axlo.plot(range(0, len(np.asarray(test_archive["total_q_loss"]))), np.asarray(test_archive["total_q_loss"]), label='total_q_loss', color='orange')
-        axlo.plot(range(0, len(np.asarray(test_archive["total_line_loss"]))), np.asarray(test_archive["total_line_loss"]), label='total_line_loss', color='red')
-        # axlo[1].plot(range(0, len(np.asarray(test_archive["actual_actions"]))), np.asarray(test_archive["actual_actions"]), label='actual_actions', color='orange')
-        axlo.legend(loc='upper left')
-        axlo.grid(True, alpha=0.3)
-        # axlo[0].set_ylabel('pv_active(blue)')
-        # axlo0.legend(loc='upper right')
-        # axlo0.set_ylabel('pv_reactive(orange)')
-        # axlo[1].legend(loc='upper left')
-        # axlo[1].set_xticks([])
-        figlo.show()
+        # figlo, axlo = plt.subplots(1, 1, figsize=(12, 6))
+        # figlo.suptitle(f'{algoritmo}-{clase}')
+        # axlo.set_title(f'v_loss-día {dia}')
+        # # axlo[1].set_title('q_loss')
+        # # axlo0 = axlo[0].twinx()
+        # axlo.plot(range(0, len(np.asarray(test_archive["total_v_loss"]))), np.asarray(test_archive["total_v_loss"]), label='total_v_loss', color='blue')
+        # # axlo0.plot(range(0, len(np.asarray(test_archive["pv_reactive"]))), np.asarray(test_archive["pv_reactive"]), label='reactive', color='orange')
+        # axlo.plot(range(0, len(np.asarray(test_archive["total_q_loss"]))), np.asarray(test_archive["total_q_loss"]), label='total_q_loss', color='orange')
+        # axlo.plot(range(0, len(np.asarray(test_archive["total_line_loss"]))), np.asarray(test_archive["total_line_loss"]), label='total_line_loss', color='red')
+        # # axlo[1].plot(range(0, len(np.asarray(test_archive["actual_actions"]))), np.asarray(test_archive["actual_actions"]), label='actual_actions', color='orange')
+        # axlo.legend(loc='upper left')
+        # axlo.grid(True, alpha=0.3)
+        # # axlo[0].set_ylabel('pv_active(blue)')
+        # # axlo0.legend(loc='upper right')
+        # # axlo0.set_ylabel('pv_reactive(orange)')
+        # # axlo[1].legend(loc='upper left')
+        # # axlo[1].set_xticks([])
+        # figlo.show()
 
 
         def plot_agents(archive, step_min=3, act_lim=0.8):
@@ -350,6 +350,7 @@ elif mode == 'test':
             parts = []
             for x in bv:
                 a = np.asarray(x, dtype=float)
+                # n_bus = x.shape[-1]
                 if a.ndim >= 2 and a.shape[-1] != n_bus and a.shape[-2] == n_bus:
                     a = np.swapaxes(a, -1, -2)  # estaba como (33, T)
 
@@ -489,3 +490,37 @@ elif mode == 'test':
         plt.title(f"Perfil Promedio de Potencia Reactiva por Nodo-día {dia}", pad=20)
         plt.tight_layout()
         fig2.show()
+
+        ######## Gráfico de line loss por línea (barras + rango min-max) ########
+        line_loss = to_time_by_bus(test_archive["line_loss"], n_bus=32)  # (T, 32)
+        line_loss_mean = np.nanmean(line_loss, axis=0)
+        line_loss_min = np.nanmin(line_loss, axis=0)
+        line_loss_max = np.nanmax(line_loss, axis=0)
+        print("línea con line_loss mínima: ", line_loss.min(0).argmin())
+        print("línea con line_loss máxima: ", line_loss.max(0).argmax())
+
+        num_lines = len(line_loss_mean)
+        x = np.arange(num_lines)
+
+        fig3, ax3 = plt.subplots(figsize=(12, 5))
+        fig3.suptitle(f'{algoritmo}-{clase}')
+
+        # Barra = promedio diario
+        ax3.bar(x, line_loss_mean, width=0.65, color="#1f77b4", alpha=0.75, label="AVG", zorder=2)
+
+        # Rango vertical entre MIN y MAX + marcadores
+        ax3.vlines(x, line_loss_min, line_loss_max, color="#444444", linewidth=1.2, zorder=3)
+        ax3.scatter(x, line_loss_max, color="red", s=22, label="MAX", zorder=4)
+        ax3.scatter(x, line_loss_min, color="green", s=22, label="MIN", zorder=4)
+
+        ax3.set_xticks(x)
+        ax3.set_xticklabels([str(i) for i in x], fontsize=8)
+        ax3.set_xlabel("Línea")
+        ax3.set_ylabel("Pérdidas de línea [MW]")
+        ax3.set_ylim(0, line_loss_max.max() * 1.1)
+        ax3.yaxis.set_major_formatter(ticker.FormatStrFormatter("%.3f"))
+        ax3.grid(axis="y", alpha=0.3)
+        ax3.legend(loc="upper right")
+        ax3.set_title(f"Perfil de Pérdidas por Línea - día {dia}")
+        fig3.tight_layout()
+        fig3.show()
