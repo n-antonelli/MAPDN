@@ -219,3 +219,13 @@ def setup_voltage_control_scenario(env_config_dict, scenario):
     elif scenario == 'case322_3min_final':
         env_config_dict["action_bias"] = 0.0
         env_config_dict["action_scale"] = 0.8
+
+class PiecewiseSchedule:
+    def __init__(self, endpoints):
+        # Ordena por episodio por seguridad y extrae ejes X e Y
+        endpoints = sorted(endpoints, key=lambda p: p[0])
+        self.xs = [float(p[0]) for p in endpoints]
+        self.ys = [float(p[1]) for p in endpoints]
+
+    def value(self, step):
+        return float(np.interp(step, self.xs, self.ys))

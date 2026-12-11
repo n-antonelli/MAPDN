@@ -298,7 +298,9 @@ class Model(nn.Module):
         if self.args.episodic:
             self.episode_update(trainer, episode, stat)
             ############
-
+            if self.std_schedule is not None:
+                current_std = self.std_schedule.value(trainer.episodes)
+                self.current_max_log_std = float(np.log(current_std))
             # relleno de variables que solo están dentro de trainer.py
             keys = ['mean_train_value_loss', 'mean_train_policy_loss',
                     'mean_train_value_grad_norm', 'mean_train_policy_grad_norm',

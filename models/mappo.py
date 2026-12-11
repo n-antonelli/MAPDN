@@ -5,6 +5,7 @@ from utilities.util import select_action
 from models.model import Model
 from learning_algorithms.ppo import PPO
 from critics.mlp_critic import MLPCritic
+from utilities.util import PiecewiseSchedule
 
 
 
@@ -17,6 +18,14 @@ class MAPPO(Model):
             self.target_net = target_net
             self.reload_params_to_target()
         self.rl = PPO(self.args)
+        ####################
+        if getattr(self.args, "std_schedule", None):
+            self.std_schedule = PiecewiseSchedule(self.args.std_schedule)
+            self.current_max_log_std = float(np.log(self.std_schedule.value(0)))
+        else:
+            self.std_schedule = None
+            self.current_max_log_std = 0.0  # techo fijo
+        ####################
 
     def construct_value_net(self):
         if self.args.agent_id:
@@ -73,6 +82,7 @@ class MAPPO(Model):
         target_policy = self.target_net.policy if self.args.target else self.policy
         if self.args.continuous:
             means, log_stds, hiddens = self.policy(state, last_hid=last_hid) if not target else target_policy(state, last_hid=last_hid)
+            ############
             # if means.size(-1) > 1:
             #     # means_ = means.sum(dim=1, keepdim=True)
             #     # log_stds_ = log_stds.sum(dim=1, keepdim=True)
@@ -80,8 +90,10 @@ class MAPPO(Model):
             #     mask = (actions_avail != 0).float().to(self.device)  # (b, n, a)
             #     means_ = (means * mask).sum(dim=1, keepdim=True)
             #     log_stds_ = (log_stds * mask).sum(dim=1, keepdim=True)
-            #     ############
+            #
             # else:
+            log_stds = th.clamp(log_stds, min=-5.0, max=self.current_max_log_std)
+            ############
             means_ = means
             log_stds_ = log_stds
             actions, log_prob_a = select_action(self.args, means_, status=status, exploration=exploration, info={'log_std': log_stds_})

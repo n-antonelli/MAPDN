@@ -14,12 +14,12 @@ import os
 import re
 
 
-mode = 'test'  # train/test
+mode = 'train'  # train/test
 topology = 'case33_3min_final'
 clase = 'decentralised'  # distributed/decentralised
 algoritmo = "mappo" # maddpg/mappo
 loss_type = 'bowl'
-alias = 'Rew_sep.1-480' # get_actions-batch-episodic-returns-shared-lrate-sin_norm-480
+alias = 'Rew_sep.1-line_lossx1.5-q_loss-480' # get_actions-batch-episodic-returns-shared-lrate-sin_norm-480
 nombre_modelo = f'var_voltage_control-{topology}-{clase}-{algoritmo}-{loss_type}-{alias}'
 
 if mode == 'train':
@@ -192,15 +192,21 @@ if mode == 'train':
     plt.ylabel("mean_train_policy_loss")
     plt.show()
 
+    df["mean_train_entropy"] = calcular_promedio_movil(df["mean_train_entropy"], 20, mode)
+    mean_train_entropy = df["mean_train_entropy"].dropna()
+    mean_train_entropy.plot()
+    plt.title(f"{algoritmo}-{clase} - mean train entropy")
+    plt.grid(True, alpha=0.3)
+    plt.xlabel("episode")
+    plt.ylabel("mean_train_entropy")
+    plt.show()
+
     df["mean_train_total_line_loss"] = calcular_promedio_movil(df["mean_train_total_line_loss"], 20, mode)
     total_line_loss = df["mean_train_total_line_loss"]
-
     df["mean_train_total_q_loss"] = calcular_promedio_movil(df["mean_train_total_q_loss"], 20, mode)
     total_q_loss = df["mean_train_total_q_loss"]
-
     df["mean_train_total_v_loss"] = calcular_promedio_movil(df["mean_train_total_v_loss"], 20, mode)
     total_v_loss = df["mean_train_total_v_loss"]
-
     figl, axl = plt.subplots()
     axlq = axl.twinx()
     l1, = axl.plot(total_line_loss, label='line_loss', color='gray')
