@@ -55,6 +55,24 @@ alg_config_dict = {**default_config_dict, **alg_config_dict}
 # define envs
 env = VoltageControl(env_config_dict)
 
+##################
+avail = env.get_avail_actions()  # forma: (n_agents, max_pv_por_zona) = (4, 2)
+sgen_buses = env.base_powergrid.sgen["bus"].values  # nodo pandapower de cada PV (0..5)
+
+print("=== 1. Máscara de acciones por Agente (Zona) ===")
+for ag_idx, mask in enumerate(avail):
+    print(f"  Agente {ag_idx} (reward{ag_idx + 1} / Zona {ag_idx + 1}) -> slots activos: {mask}")
+
+print("\n=== 2. Orden físico de PV 0..5 en net.sgen ===")
+for pv_idx, bus in enumerate(sgen_buses):
+    print(f"  PV {pv_idx} -> nodo {bus}")
+
+print("\n=== 3. Atributos internos de regiones/zonas en env ===")
+for attr in ["regions", "pv_index", "pv_region", "zone_pv", "bus_region"]:
+    if hasattr(env, attr):
+        print(f"  env.{attr}: {getattr(env, attr)}")
+##################
+
 alg_config_dict["agent_num"] = env.get_num_of_agents()
 alg_config_dict["obs_size"] = env.get_obs_size()
 alg_config_dict["action_dim"] = env.get_total_actions()

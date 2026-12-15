@@ -122,19 +122,26 @@ def select_action(args, logits, status='train', exploration=True, info={}):
 
 def translate_action(args, action, env):
     if args.continuous:
+        #################################
         # actions = action.detach().squeeze()
-        actions = action.detach().squeeze(0) if action.dim() == 3 else action.detach()  # (4, 6)
+        actions = action.detach().squeeze(0) if action.dim() == 3 else action.detach()  # (4, 6) o (6, 1)
         avail = th.as_tensor(
             env.get_avail_actions(), dtype=actions.dtype, device=actions.device
-        ).reshape_as(actions)  # fuerza (4, 6)
-        cp_actions = th.clamp(actions, min=-1.0, max=1.0)
+        ).reshape_as(actions)
+
+        if actions.size(-1) > 1:
+            actions = (actions * avail).sum(dim=0)  # Descentralizado: (6,)
+        else:
+            actions = (actions * avail).squeeze(-1)  # Distribuido: (6,)
         low = args.action_bias - args.action_scale
         high = args.action_bias + args.action_scale
-        cp_actions = 0.5 * (cp_actions + 1.0) * (high - low) + low
-        actions = (actions * avail).sum(dim=0)  # (6,)
-        cp_actions = (cp_actions * avail).sum(dim=0).cpu().numpy()  # (6,)
-        return actions, cp_actions
+        cp_actions = th.clamp(actions, min=-1.0, max=1.0)
+        cp_actions = (0.5 * (cp_actions + 1.0) * (high - low) + low).detach().cpu().numpy()
+        # actions = (actions * avail).sum(dim=0)  # (6,)
+        # cp_actions = (cp_actions * avail).sum(dim=0).cpu().numpy()  # (6,)
         #cp_actions = cp_actions.cpu().numpy()
+        #################################
+        return actions, cp_actions
     else:
         actual = [act.detach().squeeze().cpu().numpy() for act in th.unbind(action, 1)]
         return action, actual

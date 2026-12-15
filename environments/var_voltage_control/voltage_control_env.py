@@ -570,6 +570,7 @@ class VoltageControl(MultiAgentEnv):
         the control variables we consider are the exact reactive power
         of each distributed generator
         """
+
         self.powergrid.sgen["q_mvar"] = self._clip_reactive_power(actions, self.powergrid.sgen["p_mw"])
 
         # solve power flow to get the latest voltage with new reactive power and old deamnd and PV active power
@@ -588,8 +589,12 @@ class VoltageControl(MultiAgentEnv):
     def _clip_reactive_power(self, reactive_actions, active_power):
         """clip the reactive power to the hard safety range
         """
-        reactive_power_constraint = np.sqrt(self.s_max**2 - active_power**2)
-        return reactive_power_constraint * reactive_actions
+        active_power = np.asarray(active_power)
+        q_max = np.sqrt(np.maximum(self.s_max ** 2 - active_power ** 2, 0.0))
+        actions = np.clip(np.asarray(reactive_actions), -1.0, 1.0)
+        return q_max * actions
+        # reactive_power_constraint = np.sqrt(self.s_max**2 - active_power**2)
+        # return reactive_power_constraint * reactive_actions
     
     def _calc_reward(self, action_dict, info={}):
         """reward function
@@ -652,6 +657,7 @@ class VoltageControl(MultiAgentEnv):
             q_losses = {}
             line_loss = 0
             v_loss = 0
+            q_loss = 0
 
             unique_zones = ["zone1", "zone2", "zone3", "zone4", "main"]
 
@@ -679,34 +685,32 @@ class VoltageControl(MultiAgentEnv):
             for i in range(1, n_ag + 1):
                 ag_key = f'ag{i}'
                 zone_id = zones_id[ag_key]
-                # for agent_name in action_dict.keys():
-                #     # Si el agente se llama 'agent_zone_1', la zona es 'zone_1'
-                #     zone_id = agent_name.replace("agent_", "").replace("_", "")
-
-                # vlosses con las tensiones más extremas de las demás zonas en lugar de las del main.
-                # other_v = [v for z, v in v_losses.items() if z not in (zone_id, "main")]
-                # worst_other_v = max(other_v) if other_v else 0.0
-                # v_total = v_losses[zone_id] + self.coop_v_weight * worst_other_v
-
-                # # Penalización en los nodos terminales de las otras zonas (barras piloto)
-                # other_leaves_v = sum(
-                #     bus_v_losses[leaf_bus]
-                #     for other_ag, leaf_bus in leaf_buses.items()
-                #     if other_ag != ag_key
-                # )
-                # v_total = v_losses[zone_id] + self.coop_v_weight * other_leaves_v
-
                 # Mezclamos pérdida local + pérdida de la cabecera (main)
                 v_total = v_losses[zone_id] + v_losses["main"] * (self.main_weight / n_ag)
                 v_loss += v_total * self.voltage_weight
-                if self.line_weight is not None:
-                    ll_total = line_losses[zone_id] + line_losses["main"] * (self.main_weight / n_ag)
-                    loss = ll_total * self.line_weight + v_total * self.voltage_weight
-                    info["q_loss"] = 0
-                    line_loss += ll_total * self.line_weight
-                else:
-                    q_total = q_losses[zone_id] + q_losses["main"] * (self.main_weight / n_ag)
-                    loss = q_total * self.q_weight + v_total * self.voltage_weight
+                ################################
+                # if self.line_weight is not None:
+                #     ll_total = line_losses[zone_id] + line_losses["main"] * (self.main_weight / n_ag)
+                #     loss = ll_total * self.line_weight + v_total * self.voltage_weight
+                #     info["q_loss"] = 0
+                #     line_loss += ll_total * self.line_weight
+                # else:
+                #     q_total = q_losses[zone_id] + q_losses["main"] * (self.main_weight / n_ag)
+                #     loss = q_total * self.q_weight + v_total * self.voltage_weight
+
+                ######## Prueba para reward de 3 términos ########
+                w_line = self.line_weight or 0.0
+                w_q = self.q_weight or 0.0
+                ll_total = line_losses[zone_id] + line_losses["main"] * (self.main_weight / n_ag)
+                q_total = q_losses[zone_id] + q_losses["main"] * (self.main_weight / n_ag)
+                loss = (
+                        v_total * self.voltage_weight
+                        + ll_total * w_line
+                        + q_total * w_q
+                )
+                line_loss += ll_total * w_line
+                q_loss += q_total * w_q
+                ################################
                 # Guardamos por agente ('ag1', 'ag2'...) para evitar colisiones si comparten zona
                 reward[ag_key] = -float(loss)
             info["v_loss"] = v_loss

@@ -15,7 +15,7 @@ import re
 
 
 mode = 'train'  # train/test
-topology = 'case33_3min_final'
+topology = 'case33_3min_final'  # case33_3min_final/case141_3min_final/case322_3min_final
 clase = 'decentralised'  # distributed/decentralised
 algoritmo = "mappo" # maddpg/mappo
 loss_type = 'bowl'
@@ -105,15 +105,15 @@ if mode == 'train':
     mean_train_reward = calcular_promedio_movil(df["mean_train_reward"], 20, mode)#
     test_clean = df['mean_test_reward'].dropna()
     fig, ax1 = plt.subplots()
-    ax2 = ax1.twinx()
+    # ax2 = ax1.twinx()
     l1, = ax1.plot(mean_train_reward, label='mean_train_reward', alpha=0.35, color='gray')
-    l2, = ax2.plot(test_clean.index, test_clean, marker='o', linestyle='-',
+    l2, = ax1.plot(test_clean.index, test_clean, marker='o', linestyle='-',
                    color='tab:blue', label='mean_test_reward')
     ax1.set_xlabel("episode")
-    ax1.set_ylabel("train reward", color='gray')
-    ax2.set_ylabel("test reward", color='tab:blue')
+    ax1.set_ylabel("reward", color='gray')
+    # ax2.set_ylabel("test reward", color='tab:blue')
     ax1.tick_params(axis='y', labelcolor='gray')
-    ax2.tick_params(axis='y', labelcolor='tab:blue')
+    # ax2.tick_params(axis='y', labelcolor='tab:blue')
     ax1.set_title(f"{algoritmo}-{clase} - mean train test reward")
     ax1.grid(True, alpha=0.3)
     # leyenda unica: juntar las lineas de ambos ejes
@@ -297,33 +297,74 @@ elif mode == 'test':
 
 
         def plot_agents(archive, step_min=3, act_lim=0.8):
-            P = np.asarray(archive["pv_active"][1:])  # (T, 6)
-            Q = np.asarray(archive["pv_reactive"][1:])  # (T, 6)
-            A = np.asarray(archive["actions"])  # (T, 6)  crudas
-            Aa = np.asarray(archive["actual_actions"])  # (T, 6)  aplicadas
-            T, n_ag = P.shape
+            P = np.asarray(archive["pv_active"][1:])       # (T, 6)
+            Q = np.asarray(archive["pv_reactive"][1:])     # (T, 6)
+            Aa = np.asarray(archive["actual_actions"])     # (T, 6) aplicadas por PV
+            A_raw = np.squeeze(np.asarray(archive["actions"]))
+            T, n_pv = P.shape
+
+            # 1. Alinear acciones crudas según la arquitectura (4 agentes vs 6 agentes)
+            if A_raw.ndim == 3 and A_raw.shape[1:] == (4, 6):
+                # Descentralizado: (T, 4 agentes, 6 salidas)
+                mask = np.array([
+                    [1, 1, 0, 0, 0, 0],  # Agente 0 (Zona 1) -> PV 0, 1
+                    [0, 0, 1, 0, 0, 0],  # Agente 1 (Zona 2) -> PV 2
+                    [0, 0, 0, 1, 0, 0],  # Agente 2 (Zona 3) -> PV 3
+                    [0, 0, 0, 0, 1, 1],  # Agente 3 (Zona 4) -> PV 4, 5
+                ], dtype=float)
+                A = (A_raw * mask[None, :, :]).sum(axis=1)
+
+            elif A_raw.ndim == 2 and A_raw.shape[1] == 24:
+                # Descentralizado aplanado: (T, 4*6)
+                mask = np.array([
+                    [1, 1, 0, 0, 0, 0],
+                    [0, 0, 1, 0, 0, 0],
+                    [0, 0, 0, 1, 0, 0],
+                    [0, 0, 0, 0, 1, 1],
+                ], dtype=float)
+                A = (A_raw.reshape(T, 4, 6) * mask[None, :, :]).sum(axis=1)
+
+            elif A_raw.ndim == 3 and A_raw.shape[1:] == (6, 6):
+                # Distribuido con máscara 6x6: (T, 6 agentes, 6 salidas)
+                A = np.diagonal(A_raw, axis1=1, axis2=2)
+
+            elif A_raw.ndim == 2 and A_raw.shape[1] == 6:
+                # Distribuido (6 agentes, 1 salida c/u): ya está alineado 1 a 1 con PV 0..5
+                if clase != "distributed":
+                    print(f"[Aviso] archive['actions'] tiene shape {A_raw.shape} en modo '{clase}'. "
+                          "Si PV 2..5 no coinciden con 'aplicada', se guardó solo el vector del Agente 0.")
+                A = A_raw
+            else:
+                raise ValueError(f"Forma inesperada para archive['actions']: {A_raw.shape}")
+
+            # 2. Etiquetas diferenciadas por arquitectura
+            if clase == "distributed":
+                pv_p_agente = [
+                    "ag0-n13", "ag1-n18", "ag2-n22",
+                    "ag3-n25", "ag4-n29", "ag5-n33"
+                ]
+            else:
+                pv_p_agente = [
+                    "ag0(Z1)-n13", "ag0(Z1)-n18", "ag1(Z2)-n22",
+                    "ag2(Z3)-n25", "ag3(Z4)-n29", "ag3(Z4)-n33"
+                ]
+
             h = np.arange(T) * step_min / 60  # horas del día
             q_lim = np.abs(Q).max() * 1.1
-            # n_ac = test_archive["n_agent"]
-            fig, axs = plt.subplots(n_ag, 2, figsize=(13, 2.0 * n_ag), sharex=True)
-            fig.suptitle(f'{algoritmo}-{clase}')
+            fig, axs = plt.subplots(n_pv, 2, figsize=(13, 2.0 * n_pv), sharex=True)
+            fig.suptitle(f"{algoritmo}-{clase}")
 
-            if clase=='distributed':
-                pv_p_agente = ['zona1-n13', 'zona1-n18', 'zona2-n22', 'zona3-n25', 'zona4-n29', 'zona4-n33']
-            else:
-                pv_p_agente = ['zona1-n13', 'zona1-n18', 'zona2-n22', 'zona3-n25', 'zona4-n29', 'zona4-n33'] #['zona1-n13/n18', 'zona2-n22', 'zona3-n25', 'zona4-n29/n33']
-
-            for i in range(n_ag):
+            for i in range(n_pv):
                 # Izquierda: P (área, eje izq.) y Q (línea, eje der.)
                 ax = axs[i, 0]
                 ax.fill_between(h, P[:, i], color="tab:blue", alpha=0.35, lw=0)
-                ax.set_ylabel(f"PV {i}\nP [MW] \n {pv_p_agente[i]}", color="tab:blue")
+                ax.set_ylabel(f"PV {i}\nP [MW]\n{pv_p_agente[i]}", color="tab:blue")
                 axq = ax.twinx()
                 axq.plot(h, Q[:, i], color="tab:orange", lw=1.3)
                 axq.axhline(0, color="k", lw=0.4)
                 axq.set_ylim(-q_lim, q_lim)
                 axq.set_ylabel("Q [MVAR]", color="tab:orange")
-            # for i in range(n_ac):
+
                 # Derecha: acciones
                 ax = axs[i, 1]
                 ax.plot(h, A[:, i], color="gray", ls="--", lw=1, label="cruda")
@@ -352,6 +393,7 @@ elif mode == 'test':
         # fig.savefig("agentes.png", dpi=150)
 
 
+        ######## Gráfico de Tensión por nodo ########
         def to_time_by_bus(bv, n_bus=33):
             parts = []
             for x in bv:
@@ -364,7 +406,6 @@ elif mode == 'test':
 
             return np.concatenate(parts, axis=0)
 
-        ######## Gráfico de Tensión por nodo ########
 
         v = to_time_by_bus(test_archive["bus_voltage"])
         v_mean = np.nanmean(v, axis=0)  # un valor por nodo

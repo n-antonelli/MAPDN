@@ -20,7 +20,7 @@
 "std_schedule": [ # null
   [0, 0.3],
   [700, 0.3],
-  [2000, 0.08]
+  [2000, 0.15]
 ]
 "max_steps": 480 # train modificado para que quede siempre igual que episode_limit
 "batch_size": 16 # Episodios por actualización - decentralised-episodic -> 1 / distributed -> 32 # transition update: steps / episodic update: episodes
@@ -46,7 +46,7 @@
 "hid_size": 128 # 64 # neuronas del crítico
 "continuous": True # if the control variable is continuous
 #"normalize_advantages": False  #EN MAPPO
-"train_episodes_num": 10000 # total de episodios
+"train_episodes_num": 2000 # total de episodios
 #"behaviour_update_freq": 4 #EN MAPPO transition update: steps / episodic update: episodes
 #"target_update_freq": 20 #EN MAPPO  transition update: steps / episodic update: episodes
 #"policy_update_epochs": 10 #EN MAPPO

@@ -3,7 +3,7 @@ import torch as th
 from torch import optim
 from utilities.util import multinomial_entropy, get_grad_norm, normal_entropy
 from utilities.replay_buffer import TransReplayBuffer, EpisodeReplayBuffer
-
+import time
 
 
 class PGTrainer(object):
@@ -31,6 +31,7 @@ class PGTrainer(object):
         self.steps = 0
         self.episodes = 0
         self.entr = self.args.entr
+        self.train_start_time = time.perf_counter()
 
     def get_loss(self, batch):
         policy_loss, value_loss, logits = self.behaviour_net.get_loss(batch)
@@ -89,7 +90,8 @@ class PGTrainer(object):
             self.policy_compute_grad(stat, (policy_loss, means, log_stds), False)
         else:
             self.policy_compute_grad(stat, (policy_loss, logits), False)
-        param = self.policy_optimizer.param_groups[0]['params']
+        # param = self.policy_optimizer.param_groups[0]['params']
+        param = [p for g in self.policy_optimizer.param_groups for p in g['params']]
         policy_grad_norms = get_grad_norm(self.args, param)
         #########
         # norm_before = th.nn.utils.clip_grad_norm_(param, self.args.grad_clip_eps)  # devuelve la norma ANTES de recortar
@@ -105,7 +107,8 @@ class PGTrainer(object):
         _, value_loss, _ = self.get_loss(trans)
         self.value_optimizer.zero_grad()
         self.value_compute_grad(value_loss, False)
-        param = self.value_optimizer.param_groups[0]['params']
+        # param = self.value_optimizer.param_groups[0]['params']
+        param = [p for g in self.policy_optimizer.param_groups for p in g['params']]
         value_grad_norms = get_grad_norm(self.args, param)
         self.value_optimizer.step()
         stat['mean_train_value_grad_norm'] = value_grad_norms.item()
@@ -123,9 +126,14 @@ class PGTrainer(object):
         stat['mean_train_mixer_loss'] = value_loss.clone().mean().item()
 
     def run(self, stat, episode):
+        if not hasattr(self, "train_start_time"):
+            self.train_start_time = time.perf_counter()
         self.behaviour_net.train_process(stat, self)
         if (episode%self.args.eval_freq == self.args.eval_freq-1) or (episode == 0):
             self.behaviour_net.evaluation(stat, self)
+        if (episode % self.args.save_model_freq == 0) or (episode == self.args.train_episodes_num - 1):
+            elapsed_min = (time.perf_counter() - self.train_start_time) / 60.0
+            stat["train_time_min"] = elapsed_min
         # print('trainer_stat: ', stat.keys())
 
     def logging(self, stat):

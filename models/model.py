@@ -239,7 +239,7 @@ class Model(nn.Module):
             reward, done, info = trainer.env.step(actual)
             n_agents = trainer.env.get_num_of_agents()
             if trainer.env.args.type_rew == "original":
-                reward_vec = np.array([reward] * n_agents, dtype=np.float32)
+                reward_vec = [reward]*trainer.env.get_num_of_agents()
             elif trainer.env.args.type_rew == "modificado":
                 # Ordenado estrictamente de ag1 a agN
                 reward_vec = np.array([reward[f'ag{i}'] for i in range(1, n_agents + 1)], dtype=np.float32)
