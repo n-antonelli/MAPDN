@@ -9,9 +9,7 @@ from collections import namedtuple
 from .pf_res_plot import pf_res_plotly
 from .voltage_barrier.voltage_barrier_backend import VoltageBarrier
 import re
-import numpy as np
-import pandas as pd
-
+from pandapower.convert_format import convert_format
 
 def convert(dictionary):
     return namedtuple('GenericDict', dictionary.keys())(**dictionary)
@@ -423,7 +421,17 @@ class VoltageControl(MultiAgentEnv):
         """load network
         """
         network_path = os.path.join(self.data_path, 'model.p')
-        base_net = pp.from_pickle(network_path)
+        # base_net = pp.from_pickle(network_path)
+        try:
+            base_net = pp.from_pickle(network_path)
+        except KeyError as e:
+            if e.args and e.args[0] == "type":
+                base_net = pp.from_pickle(network_path, convert=False)
+                if "sgen" in base_net and "type" not in base_net["sgen"].columns:
+                    base_net["sgen"]["type"] = "PV"
+                convert_format(base_net)
+            else:
+                raise
         return self._create_basenet(base_net)
 
     def _load_pv_data(self):

@@ -3,8 +3,8 @@ env: "voltage_control"
 env_args:
     "voltage_barrier_type": "bowl" # "l1", "l2", "bowl", "courant_beltrami", "bump"
     "voltage_weight": 1
-    "q_weight": 0.001 # 0.005  # 0.005 a 0.01
-    "line_weight": 0.15  # 0.1  # 2x o 3x
+    "q_weight": 0.001  # 33-->0.001 - 144-->0.0004 o 0.0005 - 322-->0.0002
+    "line_weight": 0.15  # 33-->0.15 - 144-->0.5 - 322-->0.6
     "dq_dv_weight": null
     "history": 1
     "pv_scale": 1.0
