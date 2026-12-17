@@ -15,11 +15,12 @@ import re
 
 
 mode = 'train'  # train/test
-topology = 'case33_3min_final'  # case33_3min_final/case141_3min_final/case322_3min_final
+topology = 'case141_3min_final'  # case33_3min_final/case141_3min_final/case322_3min_final
+top = 'case141'
 clase = 'decentralised'  # distributed/decentralised
-algoritmo = "mappo" # maddpg/mappo
+algoritmo = "mappo"  # maddpg/mappo
 loss_type = 'bowl'
-alias = 'Rew_sep.1-line_lossx1.5-q_loss-480' # get_actions-batch-episodic-returns-shared-lrate-sin_norm-480
+alias = 'Rew_sep.1-line_lossx1.5-q_loss-480'  # get_actions-batch-episodic-returns-shared-lrate-sin_norm-480
 nombre_modelo = f'var_voltage_control-{topology}-{clase}-{algoritmo}-{loss_type}-{alias}'
 
 if mode == 'train':
@@ -87,7 +88,7 @@ if mode == 'train':
     ruta = glob.glob(patron)[0]
     train_archive = EventAccumulator(ruta)
     train_archive.Reload()
-    print(train_archive.Tags()["scalars"])
+    # print(train_archive.Tags()["scalars"])
 
     df = pd.DataFrame({
         tag.removeprefix("data/"): pd.Series(
@@ -96,13 +97,17 @@ if mode == 'train':
         )
         for tag in train_archive.Tags()["scalars"]
     })
+    if "train_time_min" in df.columns:
+        print('tiempos:', df["train_time_min"].dropna())
+        print('tiempo total:', df["train_time_min"].dropna().iloc[-1])
+
     folder = Path(r'C:\PDN_runs\Pruebas\results')
     # print(df.keys())
     # cantidad_agentes = len(train_archive['pv_active'])
     # agents = [f'agent_{i + 1}' for i in range(cantidad_agentes)]
 
     ####### train/test #######
-    mean_train_reward = calcular_promedio_movil(df["mean_train_reward"], 20, mode)#
+    mean_train_reward = calcular_promedio_movil(df["mean_train_reward"], 20, mode)
     test_clean = df['mean_test_reward'].dropna()
     fig, ax1 = plt.subplots()
     # ax2 = ax1.twinx()
@@ -114,35 +119,117 @@ if mode == 'train':
     # ax2.set_ylabel("test reward", color='tab:blue')
     ax1.tick_params(axis='y', labelcolor='gray')
     # ax2.tick_params(axis='y', labelcolor='tab:blue')
-    ax1.set_title(f"{algoritmo}-{clase} - mean train test reward")
+    ax1.set_title(f"{top}-{clase} - mean train test reward")
     ax1.grid(True, alpha=0.3)
     # leyenda unica: juntar las lineas de ambos ejes
     ax1.legend(handles=[l1, l2], loc='best')
     fig.tight_layout()
     plt.show()
 
-    # mean_test_reward_ag1 = calcular_promedio_movil(df["mean_test_reward_ag1"], 20, mode)  #
-    # plt.plot(mean_train_reward, label='mean_train_reward', alpha=0.35, color='gray')
-    test_clean1 = df['mean_test_reward_ag1'].dropna()
-    plt.plot(test_clean1.index, test_clean1, marker='o', linestyle='-', color='tab:blue', label='mean_test_reward1')
-    test_clean2 = df['mean_test_reward_ag2'].dropna()
-    plt.plot(test_clean2.index, test_clean2, marker='o', linestyle='-', color='green', label='mean_test_reward2')
-    test_clean3 = df['mean_test_reward_ag3'].dropna()
-    plt.plot(test_clean3.index, test_clean3, marker='o', linestyle='-', color='red', label='mean_test_reward3')
-    test_clean4 = df['mean_test_reward_ag4'].dropna()
-    plt.plot(test_clean4.index, test_clean4, marker='o', linestyle='-', color='grey', label='mean_test_reward4')
-    plt.title(f"{algoritmo}-{clase} - mean train test reward")
-    plt.grid(True, alpha=0.3)
-    plt.legend(loc='best')
-    plt.xlabel("episode")
-    plt.ylabel("reward")
-    plt.show()
+    # # mean_test_reward_ag1 = calcular_promedio_movil(df["mean_test_reward_ag1"], 20, mode)  #
+    # # plt.plot(mean_train_reward, label='mean_train_reward', alpha=0.35, color='gray')
+    # train_clean1 = df['mean_train_reward_ag1'].dropna()
+    # plt.plot(train_clean1.index, train_clean1, color='tab:blue', label='mean_train_reward1', alpha=0.3)
+    # train_clean2 = df['mean_train_reward_ag2'].dropna()
+    # plt.plot(train_clean2.index, train_clean2, color='green', label='mean_train_reward2', alpha=0.3)
+    # train_clean3 = df['mean_train_reward_ag3'].dropna()
+    # plt.plot(train_clean3.index, train_clean3, color='red', label='mean_train_reward3', alpha=0.3)
+    # train_clean4 = df['mean_train_reward_ag4'].dropna()
+    # plt.plot(train_clean4.index, train_clean4, color='grey', label='mean_train_reward4', alpha=0.3)
+    # test_clean1 = df['mean_test_reward_ag1'].dropna()
+    # plt.plot(test_clean1.index, test_clean1, marker='o', linestyle='-', color='tab:blue', label='mean_test_reward1')
+    # test_clean2 = df['mean_test_reward_ag2'].dropna()
+    # plt.plot(test_clean2.index, test_clean2, marker='o', linestyle='-', color='green', label='mean_test_reward2')
+    # test_clean3 = df['mean_test_reward_ag3'].dropna()
+    # plt.plot(test_clean3.index, test_clean3, marker='o', linestyle='-', color='red', label='mean_test_reward3')
+    # test_clean4 = df['mean_test_reward_ag4'].dropna()
+    # plt.plot(test_clean4.index, test_clean4, marker='o', linestyle='-', color='grey', label='mean_test_reward4')
+    # plt.title(f"{top}-{clase} - mean train test reward")
+    # plt.grid(True, alpha=0.3)
+    # plt.legend(loc='best')
+    # plt.xlabel("episode")
+    # plt.ylabel("reward")
+    # plt.show()
+
+    if clase == 'decentralised':
+        pattern = re.compile(r"^mean_(?:train|test)_reward_ag(\d+)$")
+        agent_ids = sorted({
+            int(pattern.match(col).group(1))
+            for col in df.columns
+            if pattern.match(col)
+        })
+
+        n_ag = len(agent_ids)
+        if n_ag == 0:
+            raise ValueError("No se encontraron columnas mean_train/test_reward_ag* en el DataFrame.")
+
+        # Paleta según cantidad de agentes (evita repetir colores en bus_141 / bus_322)
+        if n_ag <= 10:
+            cmap = plt.get_cmap("tab10")
+            colors = [cmap(i) for i in range(n_ag)]
+        elif n_ag <= 20:
+            cmap = plt.get_cmap("tab20")
+            colors = [cmap(i) for i in range(n_ag)]
+        else:
+            cmap = plt.get_cmap("turbo")
+            colors = [cmap(i) for i in np.linspace(0, 1, n_ag)]
+
+        # Con muchos agentes, ocultar train (si existe test) reduce mucho el ruido visual
+        show_train = n_ag <= 12
+
+        plt.figure(figsize=(10, 5) if n_ag > 10 else (8, 5))
+
+        for color, ag_id in zip(colors, agent_ids):
+            train_col = f"mean_train_reward_ag{ag_id}"
+            test_col = f"mean_test_reward_ag{ag_id}"
+
+            train_clean = df[train_col].dropna() if train_col in df.columns else None
+            test_clean = df[test_col].dropna() if test_col in df.columns else None
+            has_train = train_clean is not None and not train_clean.empty
+            has_test = test_clean is not None and not test_clean.empty
+
+            if has_train and (show_train or not has_test):
+                label_train = f"mean_train_reward{ag_id}" if n_ag <= 6 else (None if has_test else f"ag{ag_id}")
+                plt.plot(
+                    train_clean.index,
+                    train_clean,
+                    color=color,
+                    alpha=0.25 if n_ag > 6 else 0.3,
+                    label=label_train,
+                )
+
+            if has_test:
+                label_test = f"mean_test_reward{ag_id}" if n_ag <= 6 else f"ag{ag_id}"
+                plt.plot(
+                    test_clean.index,
+                    test_clean,
+                    marker="o",
+                    markersize=3 if n_ag > 10 else 5,
+                    linewidth=1.1 if n_ag > 10 else 1.5,
+                    linestyle="-",
+                    color=color,
+                    label=label_test,
+                )
+
+        plt.title(f"{top}-{clase} - mean train test reward ({n_ag} agentes)")
+        plt.grid(True, alpha=0.3)
+        plt.xlabel("episode")
+        plt.ylabel("reward")
+
+        if n_ag <= 6:
+            plt.legend(loc="best")
+        else:
+            ncol = 1 if n_ag <= 15 else 2
+            plt.legend(loc="upper left", bbox_to_anchor=(1.02, 1), fontsize="small", ncol=ncol)
+
+        plt.tight_layout()
+        plt.show()
 
     mean_train_totally_cr = calcular_promedio_movil(df["mean_train_totally_controllable_ratio"], 20, mode)  #
     test_clean = df['mean_test_totally_controllable_ratio'].dropna()
     plt.plot(mean_train_totally_cr, label='mean_train_totally_cr', alpha=0.35, color='gray')
     plt.plot(test_clean.index, test_clean, marker='o', linestyle='-', color='tab:blue', label='mean_test_totally_cr')
-    plt.title(f"{algoritmo}-{clase} - mean train/test totally controllable ratio")
+    plt.title(f"{top}-{clase} - mean train/test totally controllable ratio")
     plt.grid(True, alpha=0.3)
     plt.xlabel("episode")
     plt.ylabel("mean_train/test_totally_cr")
@@ -153,7 +240,7 @@ if mode == 'train':
     test_clean = df['mean_test_avg_line_loss'].dropna()
     plt.plot(mean_train_avg_line_loss, label='mean_train_avg_line_loss', alpha=0.35, color='gray')
     plt.plot(test_clean.index, test_clean, marker='o', linestyle='-', color='tab:blue', label='mean_test_avg_line_loss')
-    plt.title(f"{algoritmo}-{clase} - mean train/test avg line loss")
+    plt.title(f"{top}-{clase} - mean train/test avg line loss")
     plt.grid(True, alpha=0.3)
     plt.xlabel("episode")
     plt.ylabel("mean_train/test_avg_line_loss")
@@ -164,7 +251,7 @@ if mode == 'train':
     test_clean = df['mean_test_percentage_of_v_out_of_control'].dropna()
     plt.plot(mean_train_percentage_of_v_ooc, label='mean_train_percentage_of_v_ooc', alpha=0.35, color='gray')
     plt.plot(test_clean.index, test_clean, marker='o', linestyle='-', color='tab:blue', label='mean_test_percentage_of_v_ooc')
-    plt.title(f"{algoritmo}-{clase} - mean train/test totally v out of control")
+    plt.title(f"{top}-{clase} - mean train/test totally v out of control")
     plt.grid(True, alpha=0.3)
     plt.xlabel("episode")
     plt.ylabel("mean_train_percentage_of_v_out_of_control")
@@ -176,7 +263,7 @@ if mode == 'train':
     #test_clean = df['mean_train_destroy']*3
     plt.plot(mean_train_value_loss, label='mean_train_value_loss')
     #plt.plot(test_clean.index, test_clean, linestyle='-', color='orange', label='destroy')
-    plt.title(f"{algoritmo}-{clase} - mean train value loss")
+    plt.title(f"{top}-{clase} - mean train value loss")
     plt.xlabel("episode")
     plt.ylabel("mean_train_value_loss")
     plt.grid(True, alpha=0.3)
@@ -186,7 +273,7 @@ if mode == 'train':
     df["mean_train_policy_loss"] = calcular_promedio_movil(df["mean_train_policy_loss"], 20, mode)
     mean_train_policy_loss = df["mean_train_policy_loss"].dropna()
     mean_train_policy_loss.plot()
-    plt.title(f"{algoritmo}-{clase} - mean train policy loss")
+    plt.title(f"{top}-{clase} - mean train policy loss")
     plt.grid(True, alpha=0.3)
     plt.xlabel("episode")
     plt.ylabel("mean_train_policy_loss")
@@ -195,7 +282,7 @@ if mode == 'train':
     df["mean_train_entropy"] = calcular_promedio_movil(df["mean_train_entropy"], 20, mode)
     mean_train_entropy = df["mean_train_entropy"].dropna()
     mean_train_entropy.plot()
-    plt.title(f"{algoritmo}-{clase} - mean train entropy")
+    plt.title(f"{top}-{clase} - mean train entropy")
     plt.grid(True, alpha=0.3)
     plt.xlabel("episode")
     plt.ylabel("mean_train_entropy")
@@ -217,7 +304,7 @@ if mode == 'train':
     axlq.set_ylabel("Q loss", color='tab:blue')
     axl.tick_params(axis='y', labelcolor='gray')
     axlq.tick_params(axis='y', labelcolor='tab:blue')
-    axl.set_title(f"{algoritmo}-{clase} - total losses")
+    axl.set_title(f"{top}-{clase} - total losses")
     axl.grid(True, alpha=0.3)
     axl.legend(handles=[l1, l2, l3], loc='best')
     figl.tight_layout()
@@ -226,7 +313,7 @@ if mode == 'train':
     df["mean_train_ev"] = calcular_promedio_movil(df["mean_train_ev"], 20, mode)
     mean_train_ev = df["mean_train_ev"].dropna()
     mean_train_ev.plot()
-    plt.title(f"{algoritmo}-{clase} - mean train ev")
+    plt.title(f"{top}-{clase} - mean train ev")
     plt.grid(True, alpha=0.3)
     plt.xlabel("episode")
     plt.ylabel("mean_train_ev")
@@ -235,7 +322,7 @@ if mode == 'train':
     df["mean_train_policy_grad_norm"] = calcular_promedio_movil(df["mean_train_policy_grad_norm"], 20, mode)
     mean_train_policy_grad_norm = df["mean_train_policy_grad_norm"].dropna()
     mean_train_policy_grad_norm.plot()
-    plt.title(f"{algoritmo}-{clase} - mean train policy grad norm")
+    plt.title(f"{top}-{clase} - mean train policy grad norm")
     plt.grid(True, alpha=0.3)
     plt.xlabel("episode")
     plt.ylabel("mean_train_policy_grad_norm")
@@ -261,7 +348,7 @@ elif mode == 'test':
         match = re.search(r"day(\d+)", ruta)
         dia = match.group(1)
         # figli, axli = plt.subplots(2, 1, figsize=(12, 6))
-        # figli.suptitle(f'{algoritmo}-{clase}')
+        # figli.suptitle(f'{top}-{clase}')
         # axli[0].set_title(f"bus_voltage-día {dia}")
         # axli[1].set_title(f"line_loss-día {dia}")
         # axli[0].plot(range(0, len(np.asarray(test_archive["bus_voltage"]))), np.asarray(test_archive["bus_voltage"]), label='bus_voltage')
@@ -277,7 +364,7 @@ elif mode == 'test':
         # figli.show()
 
         # figlo, axlo = plt.subplots(1, 1, figsize=(12, 6))
-        # figlo.suptitle(f'{algoritmo}-{clase}')
+        # figlo.suptitle(f'{top}-{clase}')
         # axlo.set_title(f'v_loss-día {dia}')
         # # axlo[1].set_title('q_loss')
         # # axlo0 = axlo[0].twinx()
@@ -352,7 +439,7 @@ elif mode == 'test':
             h = np.arange(T) * step_min / 60  # horas del día
             q_lim = np.abs(Q).max() * 1.1
             fig, axs = plt.subplots(n_pv, 2, figsize=(13, 2.0 * n_pv), sharex=True)
-            fig.suptitle(f"{algoritmo}-{clase}")
+            fig.suptitle(f"{top}-{clase}")
 
             for i in range(n_pv):
                 # Izquierda: P (área, eje izq.) y Q (línea, eje der.)
@@ -425,7 +512,7 @@ elif mode == 'test':
         # avg_v_invierno = np.append(avg_v_invierno, avg_v_invierno[0])
         # Generar la gráfica polar comparativa
         fig1, ax1 = plt.subplots(figsize=(8, 8), subplot_kw=dict(polar=True))
-        fig1.suptitle(f'{algoritmo}-{clase}')
+        fig1.suptitle(f'{top}-{clase}')
         ax1.set_theta_offset(np.pi / 2)
         ax1.set_theta_direction(-1)
         # Configurar límites radiales
@@ -496,7 +583,7 @@ elif mode == 'test':
         # avg_v_invierno = np.append(avg_v_invierno, avg_v_invierno[0])
         # Generar la gráfica polar comparativa
         fig2, ax2 = plt.subplots(figsize=(8, 8), subplot_kw=dict(polar=True))
-        fig2.suptitle(f'{algoritmo}-{clase}')
+        fig2.suptitle(f'{top}-{clase}')
         ax2.set_theta_offset(np.pi / 2)
         ax2.set_theta_direction(-1)
         # Configurar límites radiales
@@ -550,7 +637,7 @@ elif mode == 'test':
         x = np.arange(num_lines)
 
         fig3, ax3 = plt.subplots(figsize=(12, 5))
-        fig3.suptitle(f'{algoritmo}-{clase}')
+        fig3.suptitle(f'{top}-{clase}')
 
         # Barra = promedio diario
         ax3.bar(x, line_loss_mean, width=0.65, color="#1f77b4", alpha=0.75, label="AVG", zorder=2)

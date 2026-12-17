@@ -129,7 +129,7 @@ def translate_action(args, action, env):
             env.get_avail_actions(), dtype=actions.dtype, device=actions.device
         ).reshape_as(actions)
 
-        if actions.size(-1) > 1:
+        if actions.dim() == 2 and actions.size(-1) > 1:
             actions = (actions * avail).sum(dim=0)  # Descentralizado: (6,)
         else:
             actions = (actions * avail).squeeze(-1)  # Distribuido: (6,)

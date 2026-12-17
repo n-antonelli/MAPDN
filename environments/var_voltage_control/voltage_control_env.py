@@ -8,7 +8,9 @@ import os
 from collections import namedtuple
 from .pf_res_plot import pf_res_plotly
 from .voltage_barrier.voltage_barrier_backend import VoltageBarrier
-
+import re
+import numpy as np
+import pandas as pd
 
 
 def convert(dictionary):
@@ -659,61 +661,74 @@ class VoltageControl(MultiAgentEnv):
             v_loss = 0
             q_loss = 0
 
-            unique_zones = ["zone1", "zone2", "zone3", "zone4", "main"]
+            # 1. Zona de cada PV, en el mismo orden de filas que sgen / res_sgen
+            sgen_zones = self.powergrid.bus.loc[self.powergrid.sgen["bus"], "zone"].to_numpy()
+
+            # 2. Todas las zonas únicas de la red (incluye 'main' para el bucle de pérdidas)
+            all_zones = self.powergrid.bus["zone"].dropna().unique()
+            main_zones = [z for z in all_zones if str(z).strip().lower() == "main"]
+            non_main_zones = sorted(
+                [z for z in all_zones if str(z).strip().lower() != "main"],
+                key=_natural_sort_key,
+            )
+            unique_zones = non_main_zones + main_zones
 
             for zone in unique_zones:
                 # --- Cálculo de V-Loss ---
                 v_zone = self.powergrid.res_bus["vm_pu"].loc[self.powergrid.bus["zone"] == zone]
                 v_losses[zone] = np.mean(self.voltage_barrier.step(v_zone)) if not v_zone.empty else 0.0
+
                 # --- Cálculo de Line-Loss (con mapeo to_bus para evitar el error 33 vs 32) ---
                 buses_in_zone = self.powergrid.bus.index[self.powergrid.bus["zone"] == zone]
                 p_zone_lines = self.powergrid.res_line["pl_mw"].loc[self.powergrid.line["to_bus"].isin(buses_in_zone)]
                 line_losses[zone] = np.mean(np.abs(p_zone_lines)) if not p_zone_lines.empty else 0.0
+
                 # --- Cálculo de Q-Loss (Sgen) ---
-                q_vals = self.powergrid.res_sgen["q_mvar"].loc[self.powergrid.sgen["name"] == zone]
+                # Usa sgen_zones en lugar de sgen["name"] por si en bus_141/bus_322 el nombre no es la zona
+                q_vals = self.powergrid.res_sgen["q_mvar"].iloc[sgen_zones == zone]
                 q_losses[zone] = np.nan_to_num(np.mean(np.abs(q_vals))) if not q_vals.empty else 0.0
 
-            # if np.isnan(q_losses["main"]):
-            #     q_losses["main"] = 0.0
-            # 2. Asignamos los rewards a los agentes usando el mapeo de nombres
-            # Asignación agente/zona
+            # 3. Asignación automática agente -> zona
             if self.args.mode == "distributed":
-                zones_id = {'ag1': 'zone4', 'ag2': 'zone4', 'ag3': 'zone3', 'ag4': 'zone2', 'ag5': 'zone1', 'ag6': 'zone1'}
+                # 1 agente por PV en el orden exacto de self.powergrid.sgen (avail aquí es (n_ag, 1))
+                zones_id = {f"ag{i + 1}": z for i, z in enumerate(sgen_zones)}
             elif self.args.mode == "decentralised":
-                zones_id = {'ag1': 'zone1', 'ag2': 'zone2', 'ag3': 'zone3', 'ag4': 'zone4'}
+                zones_id = {
+                    f"ag{i + 1}": sgen_zones[np.where(np.asarray(self.get_avail_agent_actions(i)) != 0)[0][0]]
+                    for i in range(self.n_agents)
+                }
+
+            # Protege con .get(..., 0.0) si alguna red no tiene zona 'main'
+            main_key = main_zones[0] if main_zones else None
+            v_main = v_losses.get(main_key, 0.0)
+            ll_main = line_losses.get(main_key, 0.0)
+            q_main = q_losses.get(main_key, 0.0)
+
             n_ag = len(zones_id)
             for i in range(1, n_ag + 1):
                 ag_key = f'ag{i}'
                 zone_id = zones_id[ag_key]
-                # Mezclamos pérdida local + pérdida de la cabecera (main)
-                v_total = v_losses[zone_id] + v_losses["main"] * (self.main_weight / n_ag)
-                v_loss += v_total * self.voltage_weight
-                ################################
-                # if self.line_weight is not None:
-                #     ll_total = line_losses[zone_id] + line_losses["main"] * (self.main_weight / n_ag)
-                #     loss = ll_total * self.line_weight + v_total * self.voltage_weight
-                #     info["q_loss"] = 0
-                #     line_loss += ll_total * self.line_weight
-                # else:
-                #     q_total = q_losses[zone_id] + q_losses["main"] * (self.main_weight / n_ag)
-                #     loss = q_total * self.q_weight + v_total * self.voltage_weight
 
-                ######## Prueba para reward de 3 términos ########
+                v_total = v_losses[zone_id] + v_main * (self.main_weight / n_ag)
+                v_loss += v_total * self.voltage_weight
+
                 w_line = self.line_weight or 0.0
                 w_q = self.q_weight or 0.0
-                ll_total = line_losses[zone_id] + line_losses["main"] * (self.main_weight / n_ag)
-                q_total = q_losses[zone_id] + q_losses["main"] * (self.main_weight / n_ag)
+                ll_total = line_losses[zone_id] + ll_main * (self.main_weight / n_ag)
+                q_total = q_losses[zone_id] + q_main * (self.main_weight / n_ag)
+
                 loss = (
                         v_total * self.voltage_weight
                         + ll_total * w_line
                         + q_total * w_q
                 )
+                print("v_loss: ", v_total * self.voltage_weight, "line_loss: ", ll_total * w_line * self.q_total * w_q)
                 line_loss += ll_total * w_line
                 q_loss += q_total * w_q
-                ################################
-                # Guardamos por agente ('ag1', 'ag2'...) para evitar colisiones si comparten zona
                 reward[ag_key] = -float(loss)
+
             info["v_loss"] = v_loss
+            info["q_loss"] = q_loss
             info["avg_line_loss"] = line_loss
         info["total_line_loss"] = total_line_loss
         info["total_q_loss"] = total_q_loss
@@ -775,3 +790,35 @@ class VoltageControl(MultiAgentEnv):
                             cpos_volt=1.0
                         )
         fig.write_image("environments/var_voltage_control/plot_save/pf_res_plot.jpeg")
+
+def _natural_sort_key(label):
+    parts = re.split(r"(\d+)", str(label).strip())
+    return [int(p) if p.isdigit() else p.lower() for p in parts]
+
+def get_zones_info(env, mode):
+    buses = env.powergrid.bus
+    sgens = env.powergrid.sgen
+
+    # Zona de cada PV (en el mismo orden que sgen: PV 0..n_pvs-1)
+    pv_zones = [buses.loc[bus_idx, "zone"] for bus_idx in sgens["bus"]]
+
+    # Zonas únicas excluyendo 'main' y nulos, ordenadas naturalmente
+    raw_zones = pd.unique(pd.Series(pv_zones))
+    unique_zones = sorted(
+        [
+            z for z in raw_zones
+            if pd.notna(z) and str(z).strip().lower() != "main"
+        ],
+        key=_natural_sort_key,
+    )
+
+    if mode == "distributed":
+        # 1 agente por PV
+        zones_id = list(range(len(sgens)))
+    elif mode == "decentralised":
+        # 1 agente por zona (sin contar 'main')
+        zones_id = list(range(len(unique_zones)))
+    else:
+        raise ValueError(f"Modo no soportado: {mode}")
+
+    return unique_zones, zones_id

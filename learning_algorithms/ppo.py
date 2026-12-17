@@ -33,8 +33,8 @@ class PPO(ReinforcementLearning):
             #     log_stds_ = (log_stds * mask).sum(dim=1, keepdim=True)
             #     # print(log_stds_.exp())
             # else:
-            # means_ = means
-            # log_stds_ = log_stds
+                # means_ = means
+                # log_stds_ = log_stds
             # action_out = (means, log_stds)
             # log_prob_a = normal_log_density(actions, means_, log_stds_)
             if self.args.action_enforcebound:
